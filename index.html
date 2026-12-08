@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gantt-Chart</title>
+<style>
+/* VOICE work: a calm staff-room tool, dense but friendly
+   IDEA the wall-mounted Jahresplaner in the Lehrerzimmer: paper, one coloured tape strip per Bereich, Ferien hatched grey
+   PICTURE the Gantt board itself, full width right under a modest title
+   COLOUR white paper ground, near-black ink, one tape colour per Bereich, Ampel red/yellow/green, red today line
+   TYPE system sans (Segoe UI on the school PC), no web fonts so nothing leaves the building
+   LAYOUT title + Schuljahr, figures, Reiter, tools, then the board; prints on A4 landscape */
+:root{--bg:#fff;--pap:#f5f4ef;--ink:#1b1d24;--mute:#5b5f6b;--line:#e2e0d8;--fer:#efede6;--hat:#d6d3c8;--red:#d62828;--yel:#e2a400;--grn:#2b9348;--acc:#1f4fd6;--c-blau:#1f6feb;--c-violett:#6741d9;--c-tuerkis:#0c8599;--c-gelb:#c99400;--c-orange:#e8590c;--c-himbeere:#c2255c;--c-gruen:#2f9e44;--c-grau:#6c717d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;overflow-x:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.band{padding-left:max(3vw,16px);padding-right:max(3vw,16px)}
+.btn{all:unset;cursor:pointer;box-sizing:border-box;min-height:42px;padding:0 15px;border-radius:10px;display:inline-flex;align-items:center;gap:6px;font-weight:600;border:1.5px solid var(--line);white-space:nowrap;background:var(--bg)}
+.btn:hover{border-color:var(--mute)}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.del{color:var(--red)}
+.btn[disabled]{opacity:.4;cursor:default}
+select,input,textarea{font-size:16px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:8px 11px;min-height:42px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.dot{width:11px;height:11px;border-radius:3px;background:var(--c);flex:none;display:inline-block}
+.amp{width:13px;height:13px;border-radius:50%;flex:none;background:var(--grn);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:10px;font-weight:800;color:#fff}
+.amp.red{background:var(--red)}.amp.yel{background:var(--yel)}.amp.grn{background:transparent;border:2.5px solid var(--grn)}
+.tag{font-size:13px;font-weight:400;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--mute);white-space:nowrap}
+.meta{font-size:14px;color:var(--mute);margin:4px 0}
+.ponly{display:none}
+body.off .figs,body.off .tabs,body.off .tools,body.off .leg{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="off">
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding-top:22px;padding-bottom:14px}
+h1{font-size:clamp(32px,4vw,42px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
+.live{margin:6px 0 0;color:var(--mute);font-size:14px;display:flex;align-items:center;gap:8px}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.live.on i{background:var(--grn)}.live.bad i{background:var(--red)}
+.sy{display:flex;align-items:center;gap:10px}
+.sy label{font-size:14px;color:var(--mute)}
+</style>
+<header class="top band">
+  <div><h1>Gantt-Chart</h1><p class="live" id="live"><i></i><span></span></p><p class="ponly" id="pinfo"></p></div>
+  <div class="sy"><label for="f-sy">Schuljahr</label><select id="f-sy"></select><button class="lnk" type="button" id="b-out" hidden>Abmelden</button></div>
+</header>
+
+<style>
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-bottom:14px}
+.fg{all:unset;box-sizing:border-box;background:var(--pap);border-radius:12px;padding:9px 14px;border:2px solid transparent}
+button.fg{cursor:pointer}
+.fg b{display:block;font-size:clamp(26px,3vw,34px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--k)}
+.fg span{font-size:14px;color:var(--mute)}
+.fg[aria-pressed=true]{border-color:var(--k)}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1.5px solid var(--line)}
+.tab{all:unset;cursor:pointer;white-space:nowrap;padding:9px 14px;min-height:42px;box-sizing:border-box;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;display:flex;align-items:center;gap:8px}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding-top:12px;padding-bottom:12px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:0 13px;min-height:39px;display:flex;align-items:center;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.chk{display:inline-flex;align-items:center;gap:8px;font-size:15px;min-height:42px;cursor:pointer}
+.chk input{min-height:0;width:19px;height:19px;margin:0}
+#f-q{width:150px}
+#f-me{width:86px}
+.sp{flex:1}
+@media(max-width:700px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}#f-q{width:100%}}
+</style>
+<div class="figs band" id="figs"></div>
+<nav class="tabs band" id="tabs" role="tablist" aria-label="Bereiche"></nav>
+<div class="tools band">
+  <button class="btn pri" id="b-new" type="button">+ Aufgabe</button>
+  <div class="seg" id="v-view"><button data-v="gantt">Zeitplan</button><button data-v="liste">Liste</button></div>
+  <div class="seg" id="v-zoom"><button data-z="jahr">Jahr</button><button data-z="quartal">Quartal</button><button data-z="monat">Monat</button></div>
+  <label class="chk"><input type="checkbox" id="f-mine"> Nur meine</label>
+  <input id="f-me" placeholder="Kürzel" aria-label="Mein Kürzel" maxlength="12" title="Dein Kürzel: für „Nur meine“ und damit andere sehen, wer zuletzt geändert hat">
+  <label class="chk"><input type="checkbox" id="f-done"> Ohne Erledigte</label>
+  <input id="f-q" type="search" placeholder="Suchen" aria-label="Aufgaben durchsuchen">
+  <span class="sp"></span>
+  <button class="btn" id="b-print" type="button">Drucken</button>
+</div>
+
+<style>
+.gw{overflow:auto;max-height:max(440px,calc(100vh - 250px));border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
+.gi{position:relative}
+.gh{position:sticky;top:0;z-index:4;display:flex;background:var(--bg);border-bottom:1.5px solid var(--line)}
+.corner{position:sticky;left:0;z-index:5;background:var(--bg);flex:none;display:flex;align-items:flex-end;padding:6px 12px;font-size:13px;color:var(--mute);border-right:1.5px solid var(--line)}
+.tl{position:relative;flex:none}
+.mo,.wk,.fh{position:absolute;white-space:nowrap;overflow:hidden;font-size:13px}
+.syh{position:absolute;top:0;height:24px;border-left:3px solid var(--ink);background:var(--pap);font-size:13px;font-weight:700;color:var(--mute);cursor:pointer;overflow:visible}
+.syh span{position:sticky;display:inline-block;padding:3px 8px;white-space:nowrap}
+.syh.sel{background:var(--ink);color:#fff}
+.syl{width:3px;background:var(--ink);opacity:.8;z-index:1}
+.mo{top:24px;height:26px;padding:4px 6px;font-weight:600;border-left:1px solid var(--line)}
+.wk{top:50px;height:22px;padding:2px 4px;color:var(--mute);border-left:1px solid var(--line)}
+.fh{height:20px;padding:1px 5px;color:var(--mute);border-radius:4px;background:repeating-linear-gradient(135deg,var(--fer) 0 5px,var(--hat) 5px 6px)}
+.gb{position:relative}
+.bg{position:absolute;top:0;bottom:0;pointer-events:none}
+.bg i{position:absolute;top:0;bottom:0}
+.fer{background:repeating-linear-gradient(135deg,var(--fer) 0 7px,var(--hat) 7px 8px)}
+.we{background:rgba(120,110,80,.06)}
+.hol{background:var(--hat)}
+.ml{width:1px;background:var(--line)}
+.now{width:2px;background:var(--red);z-index:1}
+.row{display:flex;min-height:42px;border-bottom:1px solid var(--line);break-inside:avoid}
+.lab{position:sticky;left:0;z-index:2;flex:none;background:var(--bg);border-right:1.5px solid var(--line);display:flex;align-items:center;gap:8px;padding:4px 10px;cursor:pointer}
+.row:hover .lab{background:var(--pap)}
+.tt{flex:1;font-size:14px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.dn{text-decoration:line-through;color:var(--mute)}
+.who{font-size:13px;color:var(--mute);white-space:nowrap}
+.trk{position:relative;flex:none;overflow:hidden}
+.bar{position:absolute;top:9px;height:24px;border-radius:6px;border:1.5px solid var(--c);font-size:13px;line-height:21px;padding:0 6px;white-space:nowrap;overflow:hidden;cursor:pointer}
+.bar::before{content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:var(--c);opacity:.2}
+.bar span{position:relative}
+.bar.done{opacity:.45}
+.bar.late{border:2px solid var(--red)}
+.bar.stuck{border-color:var(--red)}
+.bar.stuck::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(214,40,40,.35) 6px 9px)}
+.ms{position:absolute;top:13px;width:15px;height:15px;margin-left:-7px;transform:rotate(45deg);background:var(--c);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--c)}
+.ms.late{background:var(--red);box-shadow:0 0 0 1px var(--red)}
+.msl{position:absolute;top:11px;padding-left:12px;font-size:13px;color:var(--mute);white-space:nowrap}
+.grp,.grp .lab{background:var(--pap)}
+.tg{all:unset;cursor:pointer;width:16px;text-align:center;flex:none;font-size:13px;color:var(--mute)}
+.tg:hover{color:var(--ink)}
+.tgs{width:16px;flex:none}
+.bold{font-weight:700}
+.pg{font-size:12.5px;color:var(--mute);background:var(--pap);border-radius:6px;padding:0 5px;white-space:nowrap;font-weight:600}
+.sub{all:unset;cursor:pointer;flex:none;width:22px;height:22px;border-radius:6px;text-align:center;line-height:21px;font-weight:800;color:var(--mute);border:1.5px solid var(--line);background:var(--bg);opacity:0}
+.row:hover .sub,.lab:focus-within .sub,.sub.on{opacity:1}
+.sub:hover{color:var(--ink);border-color:var(--mute)}
+.bar.sum{top:14px;height:14px;border:0;border-radius:3px;overflow:hidden}
+.bar.sum::before{opacity:.3}
+.bar.sum i{position:absolute;top:0;left:0;bottom:0;background:var(--c)}
+.bar.sum.late{box-shadow:0 0 0 2px var(--red)}
+.pband{position:absolute;top:5px;bottom:5px;border:1.5px dashed var(--c);border-radius:7px;opacity:.5;pointer-events:none}
+.pr{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:var(--pap);border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:14px}
+.btn.sm{min-height:32px;padding:0 10px;font-size:14px}
+.pw{color:var(--red);font-weight:600}
+.flash .lab,.li.flash{animation:fl 1.8s ease-out}
+@keyframes fl{0%{background:#ffe8a3}100%{background:var(--bg)}}
+.grp .tt{font-weight:800}
+.add{min-height:34px}
+.add .lab{cursor:default}
+.addb{all:unset;cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0}
+.addb:hover{color:var(--ink)}
+.empty{padding:36px 16px;text-align:center;color:var(--mute);border:1.5px dashed var(--line);border-radius:12px}
+.start{max-width:640px;margin:10px auto 30px;padding:26px;border:1.5px solid var(--line);border-radius:16px;background:var(--pap)}
+.start h2{font-size:26px;line-height:1.15;margin:0 0 10px}
+.start p{margin:0 0 14px}
+.start .acts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.steps{margin:0 0 16px;padding-left:22px}
+.steps li{margin-bottom:6px}
+.lg{margin-bottom:22px}
+.lg h3{display:flex;align-items:center;gap:10px;font-size:18px;line-height:1.2;margin:6px 0 0;padding-bottom:8px;border-bottom:1.5px solid var(--ink)}
+.lg h3 small{font-weight:400;color:var(--mute);font-size:14px}
+.li{display:flex;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.li:hover{background:var(--pap)}
+.lt{flex:1;display:flex;flex-direction:column}
+.lt b{font-weight:600;line-height:1.3}
+.lt span{font-size:14px;color:var(--mute)}
+.lt em{font-style:normal;font-size:14px;color:var(--red);font-weight:600}
+.qs{min-height:38px;padding:5px 8px}
+.leg{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--mute);padding-top:12px}
+.leg span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:22px;height:13px;border-radius:3px;display:inline-block}
+.foot{font-size:14px;color:var(--mute);max-width:80ch;padding-bottom:30px}
+.foot button{all:unset;cursor:pointer;text-decoration:underline}
+.foot{padding-top:12px}
+.foot p{margin:0 0 6px}
+.flinks{display:flex;flex-wrap:wrap;gap:6px 18px}
+.lnk{all:unset;cursor:pointer;text-decoration:underline;font-size:14px;color:var(--mute);margin-left:8px}
+.start.wide{max-width:760px}
+.start h3,.dlg h3{font-size:17px;margin:18px 0 8px}
+.frm .fl .meta{margin:0}
+.code{font:700 22px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;background:var(--bg);border:1.5px dashed var(--ink);border-radius:10px;padding:12px 14px;word-break:break-all}
+.code.sm{font-size:16px;padding:2px 8px;display:inline-block}
+.dlg.wide{width:min(760px,100%)}
+.ul{display:grid;gap:0}
+.ur{display:grid;grid-template-columns:minmax(0,1.2fr) auto auto auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.nrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.vl{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.vr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:14px}
+.pr.out{display:block;line-height:1.7}
+.busy{opacity:.6;pointer-events:none}
+.bn{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#fff3cd;border-radius:12px;padding:8px 14px;margin:0 0 12px;font-size:15px}
+body.ro .addb,body.ro .add,body.ro .sub,body.ro #b-new{display:none!important}
+@media(hover:none){.sub{opacity:1}}
+@media(max-width:600px){.ur{grid-template-columns:minmax(0,1fr) auto}.nrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+<div class="band" id="note"></div>
+<main class="band" id="board"><div class="empty">Planer wird geladen …</div></main>
+<div class="leg band">
+  <span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--fer) 0 5px,var(--hat) 5px 6px)"></i>Hessische Schulferien</span>
+  <span><i class="sw" style="background:var(--hat);width:5px"></i>Feiertag</span>
+  <span><i class="sw" style="background:var(--red);width:3px"></i>Heute</span>
+  <span><i class="amp red"></i>überfällig oder hängt</span>
+  <span><i class="amp yel"></i>in 14 Tagen fällig</span>
+  <span><i class="amp grn"></i>im Plan</span>
+  <span><i class="amp">✓</i>erledigt</span>
+  <span><i class="dot" style="--c:var(--ink);transform:rotate(45deg)"></i>Meilenstein</span>
+</div>
+<div class="band foot"><p>Die Aufgaben liegen verschlüsselt im privaten Daten-Repository. Ohne Konto kann sie niemand lesen, auch GitHub nicht. Ferientermine: Hessisches Kultusministerium, bewegliche Ferientage legt euer Schulamt fest. Bitte Kürzel statt voller Namen und keine Daten über Schülerinnen und Schüler eintragen.</p>
+<p class="flinks"><button type="button" id="b-dl">Sicherung herunterladen</button><button type="button" id="b-imp">Sicherung einspielen</button><button type="button" id="b-areas">Bereiche verwalten</button><button type="button" id="b-admin">Benutzer &amp; Zugang</button></p><input type="file" id="f-imp" accept=".json,application/json" hidden></div>
+
+<style>
+.ov{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(10,12,18,.5);display:none;align-items:flex-start;justify-content:center;z-index:20;padding:24px 12px;overflow:auto}
+.ov.open{display:flex}
+.dlg{background:var(--bg);border-radius:16px;width:min(580px,100%);padding:20px;box-shadow:0 12px 32px rgba(0,0,0,.3)}
+.dlg h2{font-size:26px;line-height:1.1;margin:0 0 14px}
+.fl{display:grid;gap:4px;margin-bottom:12px}
+.fl>label,.lbl{font-size:14px;font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.stg{display:flex;flex-wrap:wrap;gap:6px}
+.stg input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.stg label{border:1.5px solid var(--line);border-radius:999px;padding:0 15px;min-height:40px;display:inline-flex;align-items:center;cursor:pointer;font-weight:600;font-size:15px}
+.stg input:checked+label{background:var(--ink);color:#fff;border-color:var(--ink)}
+.stg input:focus-visible+label{outline:3px solid var(--acc)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.err{color:var(--red);font-size:14px;margin:0;min-height:1.2em}
+.ar{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) auto auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;display:none;gap:14px;align-items:center;z-index:30;max-width:calc(100% - 32px)}
+.toast.open{display:flex}
+.toast button{all:unset;cursor:pointer;font-weight:800;text-decoration:underline}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}.ar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media print{
+  @page{size:A4 landscape;margin:9mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .tools,.tabs,.foot,.addb,.add,.sub,.sy,.live,.toast,.ov,#note{display:none!important}
+  .ponly{display:block;margin:4px 0 0;font-size:13px;color:var(--mute)}
+  .band{padding-left:0;padding-right:0}
+  .top{padding-top:0}
+  .gw{overflow:visible;max-height:none;border:0}
+  .gh,.lab,.corner{position:static}
+  .figs{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+</style>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="d-h">
+  <form class="dlg" id="dlg" novalidate>
+    <h2 id="d-h">Aufgabe</h2>
+    <div class="fl"><label for="f-titel">Aufgabe</label><input id="f-titel" maxlength="160" autocomplete="off"></div>
+    <div class="two">
+      <div class="fl"><label for="f-bereich">Bereich</label><select id="f-bereich"></select></div>
+      <div class="fl"><label for="f-wer">Wer? (Kürzel)</label><input id="f-wer" placeholder="z. B. MÜ, KR oder alle" maxlength="80" autocomplete="off"></div>
+    </div>
+    <div class="fl"><label for="f-par">Gehört zu</label><select id="f-par"></select></div>
+    <label class="chk"><input type="checkbox" id="f-ms"> Meilenstein oder Frist (ein Tag)</label>
+    <div class="two">
+      <div class="fl" id="w-start"><label for="f-start">Start</label><input type="date" id="f-start"></div>
+      <div class="fl"><label for="f-ende" id="l-ende">Bis wann?</label><input type="date" id="f-ende"></div>
+    </div>
+    <p class="meta" id="f-hint" hidden></p>
+    <div class="pr" id="f-prange" hidden><span id="f-prt"></span><button class="btn sm" type="button" id="f-ptake">Zeitraum übernehmen</button><span class="pw" id="f-pwarn"></span></div>
+    <div class="fl"><span class="lbl" id="l-st">Status</span>
+      <div class="stg" role="radiogroup" aria-labelledby="l-st">
+        <input type="radio" name="st" id="st-o" value="offen"><label for="st-o">Offen</label>
+        <input type="radio" name="st" id="st-l" value="laeuft"><label for="st-l">Läuft</label>
+        <input type="radio" name="st" id="st-e" value="erledigt"><label for="st-e">Erledigt</label>
+        <input type="radio" name="st" id="st-h" value="haengt"><label for="st-h">Hängt</label>
+      </div>
+    </div>
+    <div class="fl"><label for="f-det">Details</label><textarea id="f-det" rows="4" maxlength="4000"></textarea></div>
+    <p class="err" id="f-err" role="alert"></p>
+    <div class="acts">
+      <button class="btn pri" type="submit" id="d-save">Speichern</button>
+      <button class="btn" type="button" id="d-cancel">Abbrechen</button>
+      <span class="sp"></span>
+      <button class="btn" type="button" id="d-sub">+ Teilaufgabe</button>
+      <button class="btn" type="button" id="d-copy">Kopie</button>
+      <button class="btn del" type="button" id="d-del">Löschen</button>
+    </div>
+    <p class="meta" id="d-meta"></p>
+  </form>
+</div>
+<div class="ov" id="ov2" role="dialog" aria-modal="true" aria-labelledby="a-h">
+  <div class="dlg">
+    <h2 id="a-h">Bereiche</h2>
+    <p class="meta">Name, Reiter und Farbe. Bereiche mit demselben Reiter erscheinen zusammen, so wie die drei Säulen unter „Startchancen“. Löschen geht nur, wenn ein Bereich leer ist.</p>
+    <div id="alist"></div>
+    <div class="acts"><button class="btn" id="a-add" type="button">+ Bereich</button><span class="sp"></span><button class="btn pri" id="a-close" type="button">Fertig</button></div>
+  </div>
+</div>
+<div class="ov" id="ov3" role="dialog" aria-modal="true" aria-label="Benutzer und Zugang"><div class="dlg wide" id="adm"></div></div>
+<div class="ov" id="ov4" role="dialog" aria-modal="true" aria-labelledby="imp-h"><div class="dlg"><h2 id="imp-h">Sicherung einspielen</h2><p id="imp-info"></p>
+<p class="meta">„Zusammenführen“ ist sicher: Von jeder Aufgabe bleibt die neueste Fassung erhalten. „Ersetzen“ macht den Stand der Sicherung verbindlich, neuere Änderungen gehen dabei verloren.</p>
+<div class="acts"><button class="btn pri" type="button" id="imp-merge">Zusammenführen</button><button class="btn del" type="button" id="imp-rep">Aktuellen Stand ersetzen</button><span class="sp"></span><button class="btn" type="button" id="imp-x">Abbrechen</button></div></div></div>
+<div class="toast" id="toast" role="status"><span id="t-msg"></span><button id="t-undo" type="button" hidden>Rückgängig</button></div>
+
+<script>
+{
+const FER=[['Herbstferien','2025-10-06','2025-10-18'],['Weihnachtsferien','2025-12-22','2026-01-10'],['Osterferien','2026-03-30','2026-04-10'],['Sommerferien','2026-06-29','2026-08-07'],
+['Herbstferien','2026-10-05','2026-10-17'],['Weihnachtsferien','2026-12-23','2027-01-12'],['Osterferien','2027-03-22','2027-04-02'],['Sommerferien','2027-06-28','2027-08-06'],
+['Herbstferien','2027-10-04','2027-10-16'],['Weihnachtsferien','2027-12-23','2028-01-11'],['Osterferien','2028-04-03','2028-04-14'],['Sommerferien','2028-07-03','2028-08-11'],
+['Herbstferien','2028-10-09','2028-10-20'],['Weihnachtsferien','2028-12-27','2029-01-12'],['Osterferien','2029-03-29','2029-04-13'],['Sommerferien','2029-07-16','2029-08-24'],
+['Herbstferien','2029-10-15','2029-10-26'],['Weihnachtsferien','2029-12-24','2030-01-11'],['Osterferien','2030-04-08','2030-04-22'],['Sommerferien','2030-07-22','2030-08-30']];
+const FS={Herbstferien:'Herbst',Weihnachtsferien:'Weihn.',Osterferien:'Ostern',Sommerferien:'Sommer'};
+const COL={blau:'Blau',violett:'Violett',tuerkis:'Türkis',gelb:'Gelb',orange:'Orange',himbeere:'Himbeere',gruen:'Grün',grau:'Grau'};
+const DEF=[['s1','Startchancen','Säule I · Lernumgebung','blau'],['s2','Startchancen','Säule II · Chancenbudget','violett'],['s3','Startchancen','Säule III · Personal & Teams','tuerkis'],['sj','Schuljahr allgemein','Schuljahr allgemein','gelb'],['pf','Projekte & Feste','Projekte & Feste','orange'],['sg','Steuergruppe','Steuergruppe / Schulentwicklung','himbeere']];
+const ST={offen:'Offen',laeuft:'Läuft',erledigt:'Erledigt',haengt:'Hängt'};
+const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const MONL=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const FN='Schulplaner-Daten.json',BK='Sicherungen';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=x=>String(x).padStart(2,'0');
+const U=(y,m,d)=>Math.round(Date.UTC(y,m-1,d)/864e5);
+const dn=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof s==='string'?s:'');return m?U(+m[1],+m[2],+m[3]):null};
+const D=n=>new Date(n*864e5);
+const fmt=(n,y)=>{const d=D(n);return p2(d.getUTCDate())+'.'+p2(d.getUTCMonth()+1)+'.'+(y?d.getUTCFullYear():'')};
+const iso=n=>{const d=D(n);return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate())};
+const wd=n=>((n%7)+10)%7;
+const kw=n=>{const th=n-wd(n)+3,y=D(th).getUTCFullYear();return Math.floor((th-U(y,1,1))/7)+1};
+const easter=y=>{const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),v=h+l-7*m+114;return U(y,Math.floor(v/31),(v%31)+1)};
+const holi=y=>{const e=easter(y);return[[U(y,1,1),'Neujahr'],[e-2,'Karfreitag'],[e+1,'Ostermontag'],[U(y,5,1),'Tag der Arbeit'],[e+39,'Christi Himmelfahrt'],[e+50,'Pfingstmontag'],[e+60,'Fronleichnam'],[U(y,10,3),'Tag der Deutschen Einheit'],[U(y,12,25),'1. Weihnachtstag'],[U(y,12,26),'2. Weihnachtstag']]};
+const today=()=>{const d=new Date();return U(d.getFullYear(),d.getMonth()+1,d.getDate())};
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const ls={get(k,d){try{const v=localStorage.getItem('sp-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('sp-'+k,JSON.stringify(v))}catch(e){}}};
+const idb=(op,k,v)=>new Promise(res=>{try{const r=indexedDB.open('schulplaner',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>res(null);r.onsuccess=()=>{try{const st=r.result.transaction('kv',op==='get'?'readonly':'readwrite').objectStore('kv'),q=op==='get'?st.get(k):st.put(v,k);q.onsuccess=()=>res(q.result??null);q.onerror=()=>res(null)}catch(e){res(null)}}}catch(e){res(null)}});
+const nowD=new Date(),curSY=nowD.getMonth()>=7?nowD.getFullYear():nowD.getFullYear()-1;
+const S={sy:ls.get('sy',curSY),view:ls.get('view','gantt'),zoom:ls.get('zoom','jahr'),tab:ls.get('tab','Alle'),mine:ls.get('mine',false),me:ls.get('me',''),hide:ls.get('hide',false),q:'',focus:null,shut:new Set(ls.get('shut',[])),lastArea:ls.get('lastArea','')};
+let T=today(),data=null,mode='load',saving=false,dirty=false,saveT=null,saveMsg='',errMsg='',editId=null,editOld=null,delArm=false,jump=true,printing=false;
+const board=$('#board'),ov=$('#ov'),ov2=$('#ov2'),dlg=$('#dlg');
+
+/* ---------- Daten: Format und Zusammenführen ---------- */
+const fresh=()=>({app:'Schulplaner',version:1,bereiche:DEF.map(([id,g,n,f],i)=>({id,gruppe:g,name:n,farbe:f,pos:i+1,geaendert:stamp()})),aufgaben:[],geloescht:{}});
+const norm=d=>{if(!d||typeof d!=='object'||d.app!=='Schulplaner')throw new Error('fremd');const ok=o=>o&&typeof o==='object'&&typeof o.id==='string';return{...d,bereiche:Array.isArray(d.bereiche)?d.bereiche.filter(ok):[],aufgaben:Array.isArray(d.aufgaben)?d.aufgaben.filter(ok):[],geloescht:d.geloescht&&typeof d.geloescht==='object'?d.geloescht:{}}};
+function merge(a,b){
+  const g={...b.geloescht};for(const[k,v]of Object.entries(a.geloescht))if(!g[k]||v>g[k])g[k]=v;
+  const mm=(x,y)=>{const m=new Map();[...x,...y].forEach(o=>{const c=m.get(o.id);if(!c||String(o.geaendert||'')>String(c.geaendert||''))m.set(o.id,o)});return[...m.values()].filter(o=>!(g[o.id]&&g[o.id]>=String(o.geaendert||'')))};
+  return{...b,...a,bereiche:mm(a.bereiche,b.bereiche),aufgaben:mm(a.aufgaben,b.aufgaben),geloescht:g};
+}
+/* einen Stand verbindlich machen (Wiederherstellen/Ersetzen): alles neu datieren, Fehlendes als gelöscht markieren */
+function authoritative(nd){const st=stamp(),ids=new Set([...nd.bereiche,...nd.aufgaben].map(o=>o.id)),g={...(data?data.geloescht:{}),...nd.geloescht};
+  for(const o of data?[...data.bereiche,...data.aufgaben]:[])if(!ids.has(o.id))g[o.id]=st;
+  for(const k of ids)delete g[k];
+  const re=o=>({...o,geaendert:st});return{...nd,bereiche:nd.bereiche.map(re),aufgaben:nd.aufgaben.map(re),geloescht:g}}
+
+/* ---------- Verschlüsselung (WebCrypto) ---------- */
+const te=new TextEncoder(),td=new TextDecoder(),C=crypto.subtle,ITER=600000,DPATH='planer-daten.json',VPATH='vault.json',EC={name:'ECDH',namedCurve:'P-256'};
+const ROLE={admin:'Admin',editor:'Bearbeiten',reader:'Nur lesen'};
+const b64=u=>{const a=new Uint8Array(u);let s='';for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(s)};
+const ub64=s=>Uint8Array.from(atob(String(s).replace(/\s/g,'')),c=>c.charCodeAt(0));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+async function kek(pw,salt,iter){const b=await C.importKey('raw',te.encode(String(pw).normalize('NFC')),'PBKDF2',false,['deriveKey']);return C.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function enc(key,bytes){const iv=rnd(12);return{iv:b64(iv),ct:b64(await C.encrypt({name:'AES-GCM',iv},key,bytes))}}
+async function dec(key,o){return new Uint8Array(await C.decrypt({name:'AES-GCM',iv:ub64(o.iv)},key,ub64(o.ct)))}
+const newAes=()=>C.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+const expAes=async k=>b64(await C.exportKey('raw',k));
+const impAes=s=>C.importKey('raw',ub64(s),{name:'AES-GCM'},false,['encrypt','decrypt']);
+const kidOf=async s=>b64(await C.digest('SHA-256',ub64(s))).slice(0,12);
+async function shared(priv,pubB64,use){const pub=await C.importKey('spki',ub64(pubB64),EC,false,[]),bits=await C.deriveBits({name:'ECDH',public:pub},priv,256),h=await C.importKey('raw',bits,'HKDF',false,['deriveKey']);
+  return C.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:te.encode('schulplaner-v1')},h,{name:'AES-GCM',length:256},false,[use])}
+/* „Box“: Inhalt nur für den Besitzer eines Schlüsselpaars lesbar */
+async function box(pubB64,obj){const e=await C.generateKey(EC,false,['deriveBits']),k=await shared(e.privateKey,pubB64,'encrypt');return{epk:b64(await C.exportKey('spki',e.publicKey)),...await enc(k,te.encode(JSON.stringify(obj)))}}
+async function unbox(priv,bx){const k=await shared(priv,bx.epk,'decrypt');return JSON.parse(td.decode(await dec(k,bx)))}
+const userId=async n=>b64(await C.digest('SHA-256',te.encode('schulplaner:'+String(n).trim().toLowerCase()))).slice(0,22);
+async function makeEntry(id,pw,payload){const p=await C.generateKey(EC,true,['deriveBits']),salt=rnd(16),k=await kek(pw,salt,ITER),pub=b64(await C.exportKey('spki',p.publicKey));
+  return{id,salt:b64(salt),iter:ITER,pub,priv:await enc(k,new Uint8Array(await C.exportKey('pkcs8',p.privateKey))),box:await box(pub,payload)}}
+async function openEntry(e,pw){const k=await kek(pw,ub64(e.salt),e.iter),raw=await dec(k,e.priv),priv=await C.importKey('pkcs8',raw,EC,false,['deriveBits']);return{priv,raw,payload:await unbox(priv,e.box)}}
+/* was eine Rolle bekommt: Lesende nur den Lese-Token, Bearbeitende den Schreib-Token, Admins alles */
+const payFor=(name,role,P)=>({name,role,keys:P.keys,tok:role==='admin'?{rw:P.tok.rw,ro:P.tok.ro||'',ad:P.tok.ad}:role==='editor'?{rw:P.tok.rw}:{ro:P.tok.ro||P.tok.rw},ak:role==='admin'?P.ak:null});
+const CODEA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const genCode=()=>Array.from(rnd(20),b=>CODEA[b%32]).join('').replace(/(.{4})(?=.)/g,'$1-');
+const normCode=c=>String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');
+const genPw=()=>{const a='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from(rnd(14),b=>a[b%a.length]).join('').replace(/(.{7})(?=.)/,'$1-')};
+
+/* ---------- GitHub ---------- */
+const GH='https://api.github.com';
+const u8b64=s=>b64(te.encode(s)),b64u8=s=>td.decode(ub64(s));
+async function api(method,path,token,body,hdr){
+  try{return await fetch(GH+path,{method,cache:'no-store',headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{}),...(hdr||{})},body:body?JSON.stringify(body):undefined})}
+  catch(e){const x=new Error('Keine Verbindung zu GitHub. Bitte Internet prüfen.');x.net=true;throw x}}
+async function apiErr(r,what){let m='';try{m=(await r.json()).message||''}catch(e){}
+  const x=new Error((what?what+': ':'')+(r.status===401?'Der Zugangsschlüssel (Token) ist ungültig oder abgelaufen.':r.status===403?(/rate limit/i.test(m)?'GitHub bremst gerade zu viele Anfragen. Bitte kurz warten.':'Keine Berechtigung. Hat der Token Zugriff auf dieses Repository?'):r.status===404?'Repository nicht gefunden oder kein Zugriff mit diesem Token.':'GitHub meldet einen Fehler ('+r.status+').'));x.status=r.status;return x}
+const cpath=(repo,path,ref)=>`/repos/${encodeURIComponent(CFG.owner)}/${encodeURIComponent(repo)}/contents/${path}${ref?'?ref='+encodeURIComponent(ref):''}`;
+async function getFile(repo,path,token,ref){const r=await api('GET',cpath(repo,path,ref),token);if(r.status===404)return null;if(!r.ok)throw await apiErr(r);const j=await r.json();
+  let text=j.content?b64u8(j.content):'';if(!j.content&&j.size){const r2=await api('GET',cpath(repo,path,ref),token,null,{Accept:'application/vnd.github.raw+json'});text=await r2.text()}
+  return{sha:j.sha,text,etag:r.headers.get('ETag')}}
+async function putFile(repo,path,token,text,sha,msg){const r=await api('PUT',cpath(repo,path),token,{message:msg,content:u8b64(text),...(sha?{sha}:{})});
+  if(r.status===409||r.status===422){const x=new Error('conflict');x.conflict=true;throw x}if(!r.ok)throw await apiErr(r);return(await r.json()).content.sha}
+function guessRepo(){const h=location.hostname,m=/^([^.]+)\.github\.io$/i.exec(h);if(!m)return null;const seg=location.pathname.split('/').filter(Boolean)[0];return{owner:m[1],app:seg&&!/\.html?$/i.test(seg)?seg:h.toLowerCase()}}
+/* Zugangsdatei laden: erst von der eigenen Seite (kein Abruflimit), sonst über die API */
+async function loadVault(){let net=false;
+  try{const r=await fetch(VPATH+'?t='+Date.now(),{cache:'no-store'});if(r.ok){const v=await r.json();if(v&&v.app==='Schulplaner-Zugang')return v}else if(r.status!==404)net=true}catch(e){net=true}
+  const g=guessRepo();if(g){try{const r=await fetch(`${GH}/repos/${g.owner}/${g.app}/contents/${VPATH}`,{cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'}});if(r.ok){const v=await r.json();if(v&&v.app==='Schulplaner-Zugang')return v}else if(r.status!==404)net=true}catch(e){net=true}}
+  if(net)throw new Error('Die Zugangsdatei ließ sich nicht laden. Bitte Internetverbindung prüfen und neu laden.');return null}
+
+/* ---------- Sitzung ---------- */
+let SES=null,V=null,CFG=null,dsha=null,etag=null,lastVaultCheck=0;
+const canEdit=()=>!!SES&&SES.role!=='reader',isAdmin=()=>!!SES&&SES.role==='admin';
+const tokR=()=>SES.payload.tok.rw||SES.payload.tok.ro,tokW=()=>SES.payload.tok.rw;
+async function setSession(id,priv,payload){const keys=new Map();for(const s of payload.keys||[])keys.set(await kidOf(s),await impAes(s));
+  SES={id,priv,payload,name:payload.name,role:payload.role,keys,cur:await kidOf(payload.keys[0]),ak:payload.ak?await impAes(payload.ak):null};
+  if(!S.me&&SES.name!=='Notfallcode'){S.me=SES.name;ls.set('me',S.me);$('#f-me').value=S.me}}
+async function encData(o){const k=SES.keys.get(SES.cur);return JSON.stringify({app:'Schulplaner-Daten',v:1,kid:SES.cur,...await enc(k,te.encode(JSON.stringify(o)))})}
+async function decData(txt){const w=JSON.parse(txt),ks=[SES.keys.get(w.kid),...SES.keys.values()].filter(Boolean);
+  for(const k of ks){try{return norm(JSON.parse(td.decode(await dec(k,w))))}catch(e){}}const x=new Error('Dieser Stand lässt sich mit deinem Schlüssel nicht öffnen.');x.key=true;throw x}
+async function devKey(){let k=await idb('get','devkey');if(!k){k=await C.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);await idb('put','devkey',k)}return k}
+async function remember(id,raw){try{const k=await devKey();await idb('put','ses',{id,v:await enc(k,raw)})}catch(e){}}
+const forget=()=>idb('put','ses',null);
+async function resume(){try{const s=await idb('get','ses');if(!s)return false;const e=V.users.find(u=>u.id===s.id);if(!e){await forget();return false}
+  const raw=await dec(await devKey(),s.v),priv=await C.importKey('pkcs8',raw,EC,false,['deriveBits']);await setSession(s.id,priv,await unbox(priv,e.box));await loadData();return true}catch(e){await forget();return false}}
+async function login(name,pw,rem,isCode){const id=isCode?'notfall':await userId(name),e=V.users.find(u=>u.id===id);
+  if(!e){await kek(pw,rnd(16),ITER);throw new Error(isCode?'Der Notfallcode stimmt nicht.':'Name oder Passwort stimmt nicht.')}
+  let o;try{o=await openEntry(e,isCode?normCode(pw):pw)}catch(x){throw new Error(isCode?'Der Notfallcode stimmt nicht.':'Name oder Passwort stimmt nicht.')}
+  if(rem&&!isCode)await remember(id,o.raw);await setSession(id,o.priv,o.payload);await loadData()}
+function logout(msg){SES=null;data=null;dsha=etag=null;dirty=false;forget();mode='login';render();if(msg)toast(msg)}
+/* Änderungen an der Zugangsdatei übernehmen (Rolle, neuer Schlüssel, Konto entfernt) */
+async function refreshSession(force){if(!SES||(!force&&Date.now()-lastVaultCheck<240000))return;lastVaultCheck=Date.now();
+  try{const v=await loadVault();if(!v)return;V=v;CFG=v.cfg;const e=v.users.find(u=>u.id===SES.id);if(!e)return logout('Dein Zugang wurde entfernt.');
+    const p=await unbox(SES.priv,e.box);if(JSON.stringify(p)!==JSON.stringify(SES.payload)){await setSession(SES.id,SES.priv,p);render()}}catch(x){if(x&&x.name==='OperationError')logout('Bitte neu anmelden.')}}
+async function loadData(){
+  try{mode='load';render();const f=await getFile(CFG.data,DPATH,tokR());
+    if(!f){if(!canEdit()){mode='error';errMsg='Es gibt noch keine Daten. Eine Person mit Bearbeitungsrecht muss den Planer einmal öffnen.';return render()}data=fresh();dsha=null;mode='ready';await write()}
+    else{data=await decData(f.text);dsha=f.sha;etag=f.etag;mode='ready'}
+    saveMsg='';jump=true;render();if(SES.name==='Notfallcode')openAdmin(true)}
+  catch(e){mode='error';errMsg=e.message||'Die Daten ließen sich nicht laden.';render()}}
+async function write(){
+  if(!SES||mode!=='ready'||!canEdit())return;saving=true;dirty=false;let merged=false;
+  try{for(let i=0;;i++){data.gespeichert=stamp();const txt=await encData(data);
+      try{dsha=await putFile(CFG.data,DPATH,tokW(),txt,dsha,'Planer aktualisiert');saveMsg='gespeichert '+data.gespeichert.slice(11,16)+' Uhr';break}
+      catch(e){if(!e.conflict||i>=4)throw e.conflict?new Error('Speichern kollidiert immer wieder. Bitte gleich noch einmal versuchen.'):e;
+        const f=await getFile(CFG.data,DPATH,tokR());if(f){data=merge(data,await decData(f.text));dsha=f.sha;merged=true}else dsha=null}}
+    if(merged)render()}
+  catch(e){saveMsg='nicht gespeichert';dirty=true;toast(e.message||'Speichern hat nicht geklappt.');if(e.key)refreshSession(true)}
+  saving=false;renderLive();if(dirty&&saveMsg!=='nicht gespeichert')queueSave()}
+const queueSave=()=>{if(!canEdit())return;dirty=true;saveMsg='speichert …';renderLive();clearTimeout(saveT);saveT=setTimeout(()=>{if(!saving)write();else queueSave()},700)};
+async function pull(){
+  if(mode!=='ready'||!SES)return;refreshSession();
+  if(dirty&&!saving&&saveMsg==='nicht gespeichert')return write();if(saving||dirty)return;
+  try{const r=await api('GET',cpath(CFG.data,DPATH),tokR(),null,etag?{'If-None-Match':etag}:{});
+    if(r.status===304)return;if(r.status===401){saveMsg='Token abgelaufen';renderLive();return}if(!r.ok)return;
+    const j=await r.json(),et=r.headers.get('ETag');if(j.sha===dsha){etag=et;return}
+    const f=j.content?{text:b64u8(j.content)}:await getFile(CFG.data,DPATH,tokR()),o=await decData(f.text);
+    if(saving||dirty)return;data=merge(data,o);dsha=j.sha;etag=et;render()}
+  catch(e){if(e.key)refreshSession(true)}}
+
+const putItem=(key,o)=>{if(!canEdit())return toast('Du kannst hier nur lesen.');o.geaendert=stamp();if(key==='aufgaben')o.von=SES?SES.name:'';const L=data[key],i=L.findIndex(x=>x.id===o.id);i<0?L.push(o):L[i]=o;delete data.geloescht[o.id];render();queueSave()};
+const delItem=(key,id)=>{if(!canEdit())return;data[key]=data[key].filter(x=>x.id!==id);data.geloescht[id]=stamp();render();queueSave()};
+
+/* ---------- Ansicht ---------- */
+const A=()=>data?data.bereiche:[],TK=()=>data?data.aufgaben:[];
+const sorted=()=>A().slice().sort((a,b)=>(+a.pos||99)-(+b.pos||99)||String(a.name).localeCompare(String(b.name)));
+const area=id=>A().find(a=>a.id===id);
+const col=a=>COL[a&&a.farbe]?a.farbe:'grau';
+const grpOf=a=>String(a.gruppe||a.name||'Weitere');
+const groupsOf=()=>{const g=[];sorted().forEach(a=>{if(!g.includes(grpOf(a)))g.push(grpOf(a))});return g};
+const toks=s=>String(s||'').toUpperCase().split(/[\s,;\/+&]+/).filter(Boolean);
+const isMine=t=>{const me=S.me.trim().toUpperCase();if(!me)return true;const k=toks(t.wer);return k.includes(me)||k.includes('ALLE')};
+/* Baum: jede Aufgabe kann eine übergeordnete Aufgabe (parent) im selben Bereich haben */
+let IDX=new Map(),KM=new Map(),SPAN=new Map();
+const byId=id=>IDX.get(id);
+const par=t=>{const p=t.parent?IDX.get(t.parent):null;return p&&p.id!==t.id&&p.bereich===t.bereich?p:null};
+const pid=t=>{const p0=par(t);if(!p0)return null;let p=p0,n=0;while(p&&n<30){if(p.id===t.id)return null;p=par(p);n++}return n>=30?null:p0.id};
+function index(){IDX=new Map(TK().map(t=>[t.id,t]));KM=new Map();SPAN=new Map();for(const t of TK()){const p=pid(t);if(p){if(!KM.has(p))KM.set(p,[]);KM.get(p).push(t)}}}
+const kids=id=>KM.get(id)||[];
+const desc=id=>{const out=[],st=[...kids(id)],seen=new Set();while(st.length){const t=st.pop();if(seen.has(t.id))continue;seen.add(t.id);out.push(t);st.push(...kids(t.id))}return out};
+function span(t,d){if(SPAN.has(t.id))return SPAN.get(t.id);let r=null;const e=dn(t.ende);
+  if(e!=null)r=[t.ms?e:(dn(t.start)??e),e];
+  else if((d||0)<30){let s0=null,e0=null;for(const k of kids(t.id)){const q=span(k,(d||0)+1);if(q){s0=s0==null?q[0]:Math.min(s0,q[0]);e0=e0==null?q[1]:Math.max(e0,q[1])}}if(e0!=null)r=[s0,e0]}
+  SPAN.set(t.id,r);return r}
+const R={ok:0,grn:1,yel:2,red:3};
+const amp=t=>{if(t.status==='erledigt')return'ok';const sp=span(t),e=sp?sp[1]:null;if(t.status==='haengt'||(e!=null&&e<T))return'red';if(e!=null&&e-T<=14)return'yel';return'grn'};
+const ampShow=t=>{let a=amp(t);if(a==='ok')return a;for(const d of desc(t.id)){const x=amp(d);if(R[x]>R[a])a=x}return a};
+const prog=t=>{const ds=desc(t.id);return ds.length?[ds.filter(d=>d.status==='erledigt').length,ds.length]:null};
+const rng=()=>[U(S.sy,8,1),U(S.sy+1,7,31)];
+const win=()=>printing?rng():[U(S.sy-1,8,1),U(S.sy+3,7,31)];
+const inWin=t=>{const sp=span(t);if(!sp)return true;const[w0,w1]=win(),[s,e]=sp;return(s<=w1&&e>=w0)||(t.status!=='erledigt'&&e<w0)};
+const inR=t=>{const sp=span(t);if(!sp)return true;const[r0,r1]=rng(),[s,e]=sp;return(s<=r1&&e>=r0)||(t.status!=='erledigt'&&e<r0&&S.sy===curSY)};
+const inTab=a=>S.tab==='Alle'||grpOf(a)===S.tab;
+const base=(f)=>{const q=S.q.trim().toLowerCase(),fr=f||inR;return TK().filter(t=>{const a=area(t.bereich);return(a?inTab(a):S.tab==='Alle')&&fr(t)&&(!S.mine||isMine(t))&&(!q||[t.titel,t.details,t.wer].join(' ').toLowerCase().includes(q))})};
+const visible=b=>b.filter(t=>(!S.hide||t.status!=='erledigt'||S.focus==='ok')&&(!S.focus||amp(t)===S.focus));
+/* sichtbare Aufgaben plus ihre übergeordneten Aufgaben, damit der Zusammenhang erhalten bleibt */
+const withAnc=v=>{const ids=new Set(v.map(t=>t.id)),out=[...v];for(const t of v){let p=pid(t)?byId(pid(t)):null,n=0;while(p&&n<30&&!ids.has(p.id)){ids.add(p.id);out.push(p);p=pid(p)?byId(pid(p)):null;n++}}return out};
+function flat(list,key,all){
+  const ids=new Set(list.map(t=>t.id)),km=new Map(),roots=[];
+  for(const t of list){const p=pid(t);if(p&&ids.has(p)){if(!km.has(p))km.set(p,[]);km.get(p).push(t)}else roots.push(t)}
+  const out=[],walk=(arr,d)=>{arr.sort((p,q)=>key(p)-key(q)).forEach(t=>{const k=km.get(t.id)||[];out.push({t,d,n:k.length});if(k.length&&(all||S.q.trim()||!S.shut.has(t.id)))walk(k,d+1)})};
+  walk(roots,0);return out}
+const grouped=(list,key)=>{const out=sorted().filter(inTab).map(a=>({a,rows:flat(list.filter(t=>t.bereich===a.id),key)}));const o=list.filter(t=>!area(t.bereich));if(o.length)out.push({a:{id:'_',name:'Ohne Bereich',farbe:'grau'},rows:flat(o,key)});return out};
+const kStart=t=>{const sp=span(t);return sp?sp[0]:9e9},kEnd=t=>{const sp=span(t);return sp?sp[1]:9e9};
+const dlab=t=>{const sp=span(t);if(!sp)return'ohne Datum';const[s,e]=sp;return t.ms||s===e?fmt(e,1):`${fmt(s)}–${fmt(e,1)}`};
+const tog=(t,n)=>n?`<button class="tg" type="button" data-tog="${esc(t.id)}" aria-expanded="${!S.shut.has(t.id)}" title="Teilaufgaben ein- oder ausklappen">${S.shut.has(t.id)?'▸':'▾'}</button>`:'<i class="tgs"></i>';
+const progTag=t=>{const p=prog(t);return p?`<span class="pg" title="${p[0]} von ${p[1]} Teilaufgaben erledigt">${p[0]}/${p[1]}</span>`:''};
+
+function renderLive(){
+  const l=$('#live'),bad=/nicht|abgelaufen/.test(saveMsg);
+  l.className='live'+(mode==='ready'?(bad?' bad':' on'):'');
+  l.lastChild.textContent=mode==='ready'&&SES?`${SES.name} · ${ROLE[SES.role]||''} · ${saveMsg||'aktuell'}`:mode==='login'||mode==='recover'?'Nicht angemeldet':mode==='setup'?'Noch nicht eingerichtet':'';
+  $('#b-out').hidden=!SES;
+}
+function render(){
+  T=today();renderLive();
+  document.body.classList.toggle('off',mode!=='ready');document.body.classList.toggle('ro',!canEdit());
+  $('#b-imp').hidden=$('#b-areas').hidden=!canEdit();$('#b-admin').hidden=!isAdmin();$('#b-dl').hidden=!SES;
+  const left=CFG&&CFG.until?dn(CFG.until)-T:null;
+  $('#note').innerHTML=mode==='ready'&&isAdmin()&&left!=null&&left<=30?`<p class="bn">${left<0?'Die Tokens sind abgelaufen.':`Die Tokens laufen in ${left} ${left===1?'Tag':'Tagen'} ab.`} Lege auf GitHub neue an und trage sie unter „Benutzer &amp; Zugang“ ein.</p>`:'';
+  if(mode!=='ready')return startCard();
+  index();
+  document.querySelectorAll('#v-view [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.view));
+  document.querySelectorAll('#v-zoom [data-z]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.z===S.zoom));
+  $('#v-zoom').hidden=S.view!=='gantt';
+  const g=['Alle',...groupsOf()];if(!g.includes(S.tab))S.tab='Alle';
+  $('#tabs').innerHTML=g.map(n=>{const a=sorted().find(x=>grpOf(x)===n);return `<button class="tab" role="tab" data-tab="${esc(n)}" aria-selected="${S.tab===n}">${a?`<i class="dot" style="--c:var(--c-${col(a)})"></i>`:''}${esc(n)}</button>`}).join('');
+  const b=base(),open=b.filter(t=>t.status!=='erledigt').length,cnt=k=>b.filter(t=>amp(t)===k).length;
+  $('#figs').innerHTML=[['red',cnt('red'),'überfällig oder hängt','--red'],['yel',cnt('yel'),'in 14 Tagen fällig','--yel'],[null,open,'offen insgesamt','--ink'],['ok',b.length-open,'erledigt','--grn']].map(([k,n,l,c])=>k?`<button class="fg" data-f="${k}" aria-pressed="${S.focus===k}" style="--k:var(${c})"><b>${n}</b><span>${l}</span></button>`:`<div class="fg" style="--k:var(${c})"><b>${n}</b><span>${l}</span></div>`).join('');
+  $('#pinfo').textContent=`Stand ${fmt(T,1)} · ${S.tab==='Alle'?'Alle Bereiche':S.tab} · Schuljahr ${S.sy}/${String(S.sy+1).slice(2)}${S.mine&&S.me?' · nur '+S.me:''}`;
+  if(!A().length){board.innerHTML='<div class="empty"><p>Noch keine Bereiche.</p><button class="btn pri" id="b-seed" type="button">Startchancen, Schuljahr, Projekte und Steuergruppe anlegen</button></div>';return}
+  const v=withAnc(visible(S.view==='gantt'?base(inWin):b));
+  S.view==='gantt'?gantt(grouped(v,kStart)):list(grouped(v,kEnd));
+}
+
+function gantt(gs){
+  const old=board.querySelector('.gw'),sl=old?old.scrollLeft:0,st=old?old.scrollTop:0;
+  const[r0,r1]=win(),days=r1-r0+1,yd=rng()[1]-rng()[0]+1,LW=printing?230:innerWidth<600?170:290,z=printing?'jahr':S.zoom;
+  const cs=getComputedStyle(board),avail=printing?1030:board.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-4;
+  const ppd=z==='monat'?26:z==='quartal'?9:Math.max(2,(avail-LW)/yd);
+  const W=Math.ceil(days*ppd),x=n=>(n-r0)*ppd;
+  let mh='',wh='',fh2='',bg='';
+  for(let y=D(r0).getUTCFullYear()-1;U(y,8,1)<=r1;y++){const a0=Math.max(U(y,8,1),r0),a1=Math.min(U(y+1,7,31),r1);if(a0>a1)continue;
+    mh+=`<div class="syh${y===S.sy?' sel':''}" data-sy="${y}" style="left:${x(a0)}px;width:${(a1-a0+1)*ppd}px" title="Schuljahr ${y}/${String(y+1).slice(2)} auswählen"><span style="left:${LW+6}px">Schuljahr ${y}/${String(y+1).slice(2)}</span></div>`;
+    if(a0>r0&&a0===U(y,8,1))bg+=`<i class="syl" style="left:${x(a0)-1}px"></i>`}
+  for(let n=r0;n<=r1;){const d=D(n),y=d.getUTCFullYear(),m=d.getUTCMonth()+1,e=Math.min(r1,U(y,m+1,1)-1),w=(e-n+1)*ppd;
+    mh+=`<div class="mo" style="left:${x(n)}px;width:${w}px">${w>120?MONL[m-1]+' '+y:w>30?MON[m-1]:''}</div>`;
+    if(n>r0)bg+=`<i class="ml" style="left:${x(n)}px"></i>`;n=e+1}
+  if(ppd*7>=22)for(let n=r0;n<=r1;n++)if(wd(n)===0)wh+=`<div class="wk" style="left:${x(n)}px;width:${ppd*7}px">${ppd*7>=50?'KW ':''}${kw(n)}</div>`;
+  const ft=wh?74:52;
+  if(ppd>=12)for(let n=r0;n<=r1;n++)if(wd(n)===5)bg+=`<i class="we" style="left:${x(n)}px;width:${2*ppd}px"></i>`;
+  FER.forEach(([nm,a,zz])=>{const s=Math.max(dn(a),r0),e=Math.min(dn(zz),r1);if(s>e)return;const w=(e-s+1)*ppd;
+    bg+=`<i class="fer" style="left:${x(s)}px;width:${w}px"></i>`;
+    fh2+=`<div class="fh" style="top:${ft}px;left:${x(s)}px;width:${w}px" title="${nm} ${fmt(dn(a),1)} bis ${fmt(dn(zz),1)}">${w>100?nm:w>26?FS[nm]:''}</div>`});
+  [...new Set([D(r0).getUTCFullYear(),D(r1).getUTCFullYear()])].forEach(y=>holi(y).forEach(([n,nm])=>{if(n>=r0&&n<=r1)bg+=`<i class="hol" style="left:${x(n)}px;width:${Math.max(2,ppd)}px" title="${nm}"></i>`}));
+  if(T>=r0&&T<=r1)bg+=`<i class="now" style="left:${x(T)+ppd/2-1}px"></i>`;
+  const rows=gs.map(({a,rows:rs})=>{const c=col(a),shut=S.shut.has(a.id);
+    let h=`<div class="row grp" style="--c:var(--c-${c})"><div class="lab" style="width:${LW}px" data-tog="${esc(a.id)}" role="button" tabindex="0" aria-expanded="${!shut}"><i class="dot"></i><span class="tt">${esc(a.name)}</span><span class="who">${shut?'▸ ':''}${rs.length}</span></div><div class="trk" style="width:${W}px"></div></div>`;
+    if(shut)return h;
+    h+=rs.map(({t,d,n})=>{const am=ampShow(t),sp=span(t),isSum=kids(t.id).length>0;let bar='';
+      const pp=d&&pid(t)?byId(pid(t)):null,ps=pp?span(pp):null;
+      if(ps&&ps[0]<=r1&&ps[1]>=r0){const b0=Math.max(ps[0],r0),b1=Math.min(ps[1],r1);bar+=`<i class="pband" style="left:${x(b0)}px;width:${(b1-b0+1)*ppd}px" title="Zeitraum der Hauptaufgabe"></i>`}
+      if(sp&&sp[0]<=r1&&sp[1]>=r0){const[s,e]=sp;
+        if(t.ms)bar+=`<i class="ms${am==='red'?' late':''}" style="left:${x(e)+ppd/2}px"></i><span class="msl" style="left:${x(e)+ppd/2}px">${fmt(e)}</span>`;
+        else{const a0=Math.max(s,r0),a1=Math.min(e,r1),w=Math.max(6,(a1-a0+1)*ppd),own=amp(t);
+          if(isSum){const p=prog(t);bar+=`<div class="bar sum${t.status==='erledigt'?' done':''}${own==='red'?' late':''}" style="left:${x(a0)}px;width:${w}px" title="${p?p[0]+' von '+p[1]+' erledigt':''}"><i style="width:${p?Math.round(100*p[0]/p[1]):0}%"></i></div>`}
+          else bar+=`<div class="bar${t.status==='erledigt'?' done':''}${t.status==='haengt'?' stuck':own==='red'?' late':''}" style="left:${x(a0)}px;width:${w}px"><span>${w>44?esc(t.wer||''):''}</span></div>`}
+      }else if(sp&&sp[1]<r0)bar+=`<span class="msl" style="left:0">fällig war ${fmt(sp[1],1)}</span>`;
+      return `<div class="row${d?' sub-row':''}" data-id="${esc(t.id)}" style="--c:var(--c-${c})"><div class="lab" style="width:${LW}px;padding-left:${8+d*16}px" role="button" tabindex="0" title="${esc(dlab(t))}">${tog(t,n)}<i class="amp ${am}">${am==='ok'?'✓':''}</i><span class="tt${t.status==='erledigt'?' dn':''}${isSum?' bold':''}">${esc(t.titel||'Ohne Titel')}</span>${progTag(t)}${LW>=200&&t.wer?`<span class="who">${esc(t.wer)}</span>`:''}<button class="sub" type="button" data-sub="${esc(t.id)}" title="Teilaufgabe hinzufügen" aria-label="Teilaufgabe zu ${esc(t.titel)} hinzufügen">+</button></div><div class="trk" style="width:${W}px">${bar}</div></div>`}).join('');
+    if(a.id!=='_')h+=`<div class="row add"><div class="lab" style="width:${LW}px"><button class="addb" type="button" data-add="${esc(a.id)}">+ Aufgabe</button></div><div class="trk" style="width:${W}px"></div></div>`;
+    return h}).join('');
+  board.innerHTML=`<div class="gw"><div class="gi" style="width:${LW+W}px"><div class="gh"><div class="corner" style="width:${LW}px">Aufgabe</div><div class="tl" style="width:${W}px;height:${ft+24}px">${mh}${wh}${fh2}</div></div><div class="gb"><div class="bg" style="left:${LW}px;width:${W}px">${bg}</div>${rows}</div></div></div>`;
+  const gw=board.querySelector('.gw');
+  if(printing)return;
+  if(jump){const[y0,y1]=rng();gw.scrollLeft=Math.max(0,T>=y0&&T<=y1?x(T)-gw.clientWidth/3:x(y0)-4);jump=false}else{gw.scrollLeft=sl;gw.scrollTop=st}
+}
+
+function list(gs){
+  board.innerHTML=gs.map(({a,rows:rs})=>`<section class="lg" style="--c:var(--c-${col(a)})"><h3><i class="dot"></i>${esc(a.name)} <small>${rs.length}</small></h3>${rs.map(({t,d,n})=>{const am=ampShow(t),sp=span(t),e=sp?sp[1]:null,own=amp(t);
+      const note=t.status==='haengt'?'<em>hängt</em>':own==='red'&&e!=null?`<em>seit ${T-e} ${T-e===1?'Tag':'Tagen'} überfällig</em>`:'';
+      return `<div class="li" data-id="${esc(t.id)}" role="button" tabindex="0" style="padding-left:${4+d*26}px">${tog(t,n)}<i class="amp ${am}">${am==='ok'?'✓':''}</i><div class="lt"><b class="${t.status==='erledigt'?'dn':''}">${t.ms?'◆ ':''}${esc(t.titel||'Ohne Titel')} ${progTag(t)}</b><span>${esc(t.wer||'noch niemand')} · ${dlab(t)}</span>${note}</div><button class="sub on" type="button" data-sub="${esc(t.id)}" title="Teilaufgabe hinzufügen" aria-label="Teilaufgabe zu ${esc(t.titel)} hinzufügen">+</button><select class="qs" data-qs="${esc(t.id)}" aria-label="Status"${canEdit()?'':' disabled'}>${Object.entries(ST).map(([k,l])=>`<option value="${k}"${(ST[t.status]?t.status:'offen')===k?' selected':''}>${l}</option>`).join('')}</select></div>`}).join('')||'<p class="meta">Keine Aufgaben in dieser Auswahl.</p>'}${a.id!=='_'?`<button class="addb" type="button" data-add="${esc(a.id)}">+ Aufgabe in ${esc(a.name)}</button>`:''}</section>`).join('')||'<div class="empty">Keine Aufgaben für diese Auswahl.</div>';
+}
+
+/* ---------- Aufgabe bearbeiten ---------- */
+const msT=()=>{const m=$('#f-ms').checked;$('#w-start').hidden=m;$('#l-ende').textContent=m?'Datum':'Bis wann?'};
+/* mögliche übergeordnete Aufgaben: im gewählten Bereich, ohne die Aufgabe selbst und ihre Teilaufgaben */
+function parOpts(keep){
+  const b=$('#f-bereich').value,bad=new Set(editId?[editId,...desc(editId).map(t=>t.id)]:[]);
+  const rows=flat(TK().filter(t=>t.bereich===b&&!bad.has(t.id)),kStart,true);
+  const sel=$('#f-par');
+  sel.innerHTML='<option value="">– keine, eigenständige Aufgabe –</option>'+rows.map(({t,d})=>`<option value="${esc(t.id)}">${'   '.repeat(d)}${d?'↳ ':''}${esc(t.titel||'Ohne Titel')}</option>`).join('');
+  sel.value=rows.some(r=>r.t.id===keep)?keep:'';
+}
+function openTask(t,areaId,asNew,parentId){
+  index();
+  editId=asNew?null:(t&&t.id||null);editOld=asNew?null:(t||null);delArm=false;
+  const pt=parentId?byId(parentId):null;
+  $('#d-h').textContent=editId?'Aufgabe bearbeiten':pt?'Neue Teilaufgabe':asNew?'Kopie anlegen':'Neue Aufgabe';
+  $('#f-bereich').innerHTML=sorted().map(a=>`<option value="${esc(a.id)}">${a.gruppe&&a.gruppe!==a.name?esc(a.gruppe)+': ':''}${esc(a.name)}</option>`).join('');
+  const la=area(S.lastArea);
+  $('#f-bereich').value=(pt&&pt.bereich)||(t&&t.bereich)||areaId||(la&&inTab(la)?la.id:'')||(sorted().find(inTab)||sorted()[0]||{}).id||'';
+  parOpts(pt?pt.id:(t&&t.parent)||'');
+  $('#f-titel').value=t&&t.titel||'';$('#f-wer').value=t?t.wer||'':(pt&&pt.wer)||S.me||'';
+  $('#f-ms').checked=!!(t&&t.ms);$('#f-start').value=t&&dn(t.start)!=null?t.start:'';$('#f-ende').value=t&&dn(t.ende)!=null?t.ende:'';
+  dlg.querySelector(`input[name=st][value=${t&&ST[t.status]?t.status:'offen'}]`).checked=true;
+  $('#f-det').value=t&&t.details||'';$('#f-err').textContent='';msT();parRange();
+  const nk=editId?desc(editId).length:0;
+  $('#f-hint').hidden=!nk;$('#f-hint').textContent=nk?`Diese Aufgabe hat ${nk} Teilaufgabe${nk>1?'n':''}. Lässt du die Daten leer, ergibt sich der Zeitraum aus den Teilaufgaben.`:'';
+  $('#d-del').hidden=$('#d-copy').hidden=$('#d-sub').hidden=!editId;$('#d-del').textContent='Löschen';
+  const g=String(editOld&&editOld.geaendert||'');
+  $('#d-meta').textContent=dn(g.slice(0,10))!=null?`Zuletzt geändert am ${fmt(dn(g.slice(0,10)),1)}, ${g.slice(11,16)} Uhr${editOld.von?' von '+editOld.von:''}`:'';
+  const ro=!canEdit();dlg.querySelectorAll('input,select,textarea').forEach(el=>el.disabled=ro);$('#d-save').hidden=ro;
+  if(ro){$('#d-del').hidden=$('#d-copy').hidden=$('#d-sub').hidden=$('#f-ptake').hidden=true;$('#d-h').textContent='Aufgabe'}
+  ov.classList.add('open');if(!ro)setTimeout(()=>$('#f-titel').focus(),40);
+}
+const closeT=()=>ov.classList.remove('open');
+let tt;
+function toast(m,undo){$('#t-msg').textContent=m;const u=$('#t-undo');u.hidden=!undo;u.onclick=undo?()=>{undo();$('#toast').classList.remove('open')}:null;$('#toast').classList.add('open');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('open'),undo?8000:3500)}
+/* Formular prüfen und speichern; gibt die gespeicherte Aufgabe zurück oder null */
+function saveForm(){
+  const err=m=>{$('#f-err').textContent=m;return null},titel=$('#f-titel').value.trim(),ms=$('#f-ms').checked,s=$('#f-start').value,e=$('#f-ende').value;
+  const hasKids=!!editId&&kids(editId).length>0;
+  if(!titel)return err('Bitte eintragen, worum es geht.');
+  if(dn(e)==null&&!hasKids)return err(ms?'Bitte ein Datum eintragen.':'Bitte eintragen, bis wann es erledigt sein soll.');
+  if(dn(e)==null&&!ms&&dn(s)!=null)return err('Bitte auch „Bis wann?“ eintragen oder den Start leeren.');
+  if(!ms&&dn(s)!=null&&dn(e)!=null&&dn(s)>dn(e))return err('Der Start liegt nach dem Enddatum.');
+  const bereich=$('#f-bereich').value,moved=editOld&&editOld.bereich!==bereich?desc(editId):[];
+  const o={id:editId||newId(),titel,bereich,parent:$('#f-par').value||'',wer:$('#f-wer').value.trim(),start:!ms&&dn(s)!=null&&dn(e)!=null?s:'',ende:dn(e)!=null?e:'',ms,status:(dlg.querySelector('input[name=st]:checked')||{}).value||'offen',details:$('#f-det').value.trim(),erstellt:editOld&&editOld.erstellt||stamp()};
+  S.lastArea=bereich;ls.set('lastArea',bereich);
+  putItem('aufgaben',o);
+  for(const d of moved)putItem('aufgaben',{...d,bereich});
+  return o;
+}
+dlg.addEventListener('submit',ev=>{ev.preventDefault();const wasEdit=!!editId,o=saveForm();if(o){closeT();const m=reveal(o.id);toast((wasEdit?'Gespeichert':'Aufgabe angelegt')+(m.length?'. '+m.join('. '):''))}});
+function fillSY(){sy.innerHTML=[...new Set([curSY-1,curSY,curSY+1,curSY+2,S.sy])].sort().map(y=>`<option value="${y}">${y}/${String(y+1).slice(2)}</option>`).join('');sy.value=S.sy}
+/* neu angelegte oder geänderte Aufgabe sichtbar machen: aufklappen, Reiter/Schuljahr wechseln, Filter lösen */
+function reveal(id){
+  index();const t=byId(id),msgs=[];if(!t)return msgs;
+  let p=pid(t)?byId(pid(t)):null,n=0;while(p&&n<30){S.shut.delete(p.id);p=pid(p)?byId(pid(p)):null;n++}
+  S.shut.delete(t.bereich);ls.set('shut',[...S.shut]);
+  const a=area(t.bereich);if(a&&!inTab(a)){S.tab=grpOf(a);ls.set('tab',S.tab);msgs.push(`Reiter „${S.tab}“ geöffnet`)}
+  if(!(S.view==='gantt'?inWin(t):inR(t))){const sp=span(t);if(sp){const d=D(sp[0]);S.sy=d.getUTCMonth()>=7?d.getUTCFullYear():d.getUTCFullYear()-1;ls.set('sy',S.sy);fillSY();jump=true;msgs.push(`Schuljahr ${S.sy}/${String(S.sy+1).slice(2)} geöffnet`)}}
+  if(S.mine&&!isMine(t)){S.mine=false;ls.set('mine',false);$('#f-mine').checked=false;msgs.push('„Nur meine“ ausgeschaltet')}
+  if(S.hide&&t.status==='erledigt'){S.hide=false;ls.set('hide',false);$('#f-done').checked=false;msgs.push('Erledigte werden wieder gezeigt')}
+  if(S.focus&&amp(t)!==S.focus){S.focus=null}
+  if(S.q.trim()&&![t.titel,t.details,t.wer].join(' ').toLowerCase().includes(S.q.trim().toLowerCase())){S.q='';$('#f-q').value=''}
+  render();
+  const el=board.querySelector(`[data-id="${CSS.escape(id)}"]`);
+  if(el){const gw=board.querySelector('.gw');
+    if(gw){const b=el.querySelector('.bar,.ms'),lab=el.querySelector('.lab');gw.scrollTop=Math.max(0,el.offsetTop-gw.clientHeight/2);if(b)gw.scrollLeft=Math.max(0,b.offsetLeft+(lab?lab.offsetWidth:0)-gw.clientWidth/3);gw.scrollIntoView({block:'nearest'})}
+    else el.scrollIntoView({block:'nearest'});
+    el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
+  return msgs}
+$('#d-sub').onclick=()=>{const o=saveForm();if(o){reveal(o.id);openTask(null,o.bereich,false,o.id)}};
+$('#f-bereich').onchange=()=>{parOpts($('#f-par').value);parRange()};
+/* Zeitraum der übergeordneten Aufgabe zur Orientierung anzeigen */
+function parRange(){
+  const p=$('#f-par').value?byId($('#f-par').value):null,box=$('#f-prange');
+  if(!p){box.hidden=true;return null}
+  const sp=span(p),own=dn(p.ende)!=null;box.hidden=false;
+  $('#f-prt').textContent=sp?`Zeitraum von „${p.titel||'Ohne Titel'}“: ${sp[0]===sp[1]?fmt(sp[1],1):fmt(sp[0],1)+' bis '+fmt(sp[1],1)}${own?'':' (ergibt sich aus den Teilaufgaben)'}`:`„${p.titel||'Ohne Titel'}“ hat noch keinen Zeitraum.`;
+  $('#f-ptake').hidden=!sp;
+  const s=dn($('#f-start').value),e=dn($('#f-ende').value),out=sp&&own&&((e!=null&&(e<sp[0]||e>sp[1]))||(s!=null&&(s<sp[0]||s>sp[1])));
+  $('#f-pwarn').textContent=out?'Deine Daten liegen außerhalb dieses Zeitraums.':'';
+  return sp}
+$('#f-par').onchange=parRange;
+$('#f-start').addEventListener('input',parRange);$('#f-ende').addEventListener('input',parRange);
+$('#f-ptake').onclick=()=>{const sp=parRange();if(!sp)return;if(!$('#f-ms').checked)$('#f-start').value=iso(sp[0]);$('#f-ende').value=iso(sp[1]);parRange()};
+$('#d-del').onclick=()=>{if(!editId)return;const ds=desc(editId);
+  if(!delArm){delArm=true;$('#d-del').textContent=ds.length?`Wirklich löschen? Auch ${ds.length} Teilaufgabe${ds.length>1?'n':''}`:'Wirklich löschen?';return}
+  const olds=[{...editOld},...ds.map(d=>({...d}))],ids=new Set(olds.map(o=>o.id)),st=stamp();
+  data.aufgaben=data.aufgaben.filter(t=>!ids.has(t.id));ids.forEach(id=>{data.geloescht[id]=st});render();queueSave();closeT();
+  toast(olds.length>1?`Aufgabe und ${olds.length-1} Teilaufgabe${olds.length>2?'n':''} gelöscht`:'Aufgabe gelöscht',()=>olds.forEach(o=>putItem('aufgaben',o)))};
+$('#d-copy').onclick=()=>openTask({...editOld,titel:(editOld&&editOld.titel||'')+' (Kopie)',status:'offen'},null,true);
+$('#d-cancel').onclick=closeT;
+$('#f-ms').onchange=msT;
+ov.addEventListener('click',e=>{if(e.target===ov)closeT()});
+ov2.addEventListener('click',e=>{if(e.target===ov2)ov2.classList.remove('open')});
+$('#ov4').addEventListener('click',e=>{if(e.target.id==='ov4')e.target.classList.remove('open')});
+$('#a-close').onclick=()=>ov2.classList.remove('open');
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeT();ov2.classList.remove('open');ov4.classList.remove('open');if(ov3.classList.contains('open')){ov3.classList.remove('open');ADM.out='';ADM.arm='';ADM.vers=null}}});
+
+/* ---------- Anmelde- und Einrichtungsseiten ---------- */
+let CODE='';
+function startCard(){
+  const g=CFG||{};
+  board.innerHTML=mode==='setup'?`<div class="start wide"><h2>Planer einrichten</h2><p>Einmalig: Hier verbindest du den Planer mit euren beiden Repositorys und legst dein Admin-Konto an. Die Tokens erstellst du vorher auf GitHub (siehe Anleitung).</p>
+  <form id="sf" class="frm" autocomplete="off">
+   <div class="two"><div class="fl"><label for="s-owner">Organisation</label><input id="s-owner" value="${esc(g.owner||'')}"></div><div class="fl"><label for="s-app">Programm-Repository (öffentlich)</label><input id="s-app" value="${esc(g.app||'')}"></div></div>
+   <div class="fl"><label for="s-data">Daten-Repository (privat)</label><input id="s-data" value="${esc(g.data||'planer-daten')}"></div>
+   <div class="fl"><label for="s-tad">Admin-Token</label><input id="s-tad" type="password"><span class="meta">Inhalte lesen und schreiben in beiden Repositorys.</span></div>
+   <div class="fl"><label for="s-trw">Team-Token</label><input id="s-trw" type="password"><span class="meta">Inhalte lesen und schreiben nur im Daten-Repository.</span></div>
+   <div class="fl"><label for="s-tro">Lese-Token (empfohlen)</label><input id="s-tro" type="password"><span class="meta">Inhalte nur lesen im Daten-Repository. Ohne ihn können „Nur lesen“-Konten technisch auch schreiben.</span></div>
+   <div class="fl"><label for="s-until">Tokens gültig bis (leer lassen, wenn ohne Ablauf)</label><input id="s-until" type="date"></div>
+   <h3>Dein Admin-Konto</h3>
+   <div class="two"><div class="fl"><label for="s-name">Name (Kürzel)</label><input id="s-name" maxlength="30"></div><div class="fl"><label for="s-pw">Passwort (mind. 10 Zeichen)</label><input id="s-pw" type="password" autocomplete="new-password"></div></div>
+   <div class="fl"><label for="s-pw2">Passwort wiederholen</label><input id="s-pw2" type="password" autocomplete="new-password"></div>
+   <p class="err" id="s-err" role="alert"></p><div class="acts"><button class="btn pri" id="s-go">Einrichten</button></div></form></div>`
+  :mode==='login'||mode==='recover'?`<div class="start"><h2>${mode==='login'?'Anmelden':'Mit Notfallcode anmelden'}</h2>
+  <form id="lf" class="frm">${mode==='login'?`<div class="fl"><label for="l-name">Name (Kürzel)</label><input id="l-name" autocomplete="username" autocapitalize="characters" maxlength="30"></div>
+   <div class="fl"><label for="l-pw">Passwort</label><input id="l-pw" type="password" autocomplete="current-password"></div>
+   <label class="chk"><input type="checkbox" id="l-rem"> Auf diesem Gerät angemeldet bleiben</label><p class="meta">Nicht am gemeinsam genutzten PC im Lehrerzimmer anhaken.</p>`
+   :`<div class="fl"><label for="l-pw">Notfallcode</label><input id="l-pw" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></div><p class="meta">Danach kannst du unter „Benutzer &amp; Zugang“ ein neues Passwort setzen.</p>`}
+   <p class="err" id="l-err" role="alert"></p><div class="acts"><button class="btn pri" id="l-go">Anmelden</button><button type="button" class="btn" id="l-mode">${mode==='login'?'Notfallcode verwenden':'Zurück zur Anmeldung'}</button></div></form></div>`
+  :mode==='code'?`<div class="start"><h2>Dein Notfallcode</h2><p>Mit diesem Code kommst du wieder an alles heran, falls du dein Passwort vergisst. Er wird nur jetzt angezeigt. Ohne Passwort und ohne Code sind die Daten nicht mehr zu öffnen, nur deine heruntergeladenen Sicherungen.</p>
+   <p class="code">${esc(CODE)}</p><div class="acts"><button class="btn" type="button" id="c-copy">Kopieren</button><button class="btn" type="button" id="c-print">Drucken</button></div>
+   <label class="chk"><input type="checkbox" id="c-ok"> Ich habe den Code ausgedruckt oder sicher notiert.</label><div class="acts"><button class="btn pri" type="button" id="c-go" disabled>Weiter zum Planer</button></div></div>`
+  :mode==='error'?`<div class="start"><h2>Da stimmt etwas nicht</h2><p>${esc(errMsg)}</p><div class="acts"><button class="btn pri" type="button" id="e-retry">Neu laden</button>${SES?'<button class="btn" type="button" id="e-out">Abmelden</button>':''}</div></div>`
+  :'<div class="empty">Planer wird geladen …</div>';
+  const f=board.querySelector('#l-name,#s-owner,#l-pw');if(f&&mode!=='setup')setTimeout(()=>f.focus(),30);
+}
+async function doSetup(){
+  const v=id=>$('#'+id).value.trim(),err=m=>{$('#s-err').textContent=m},bt=$('#s-go');
+  const f={owner:v('s-owner'),app:v('s-app'),data:v('s-data'),tad:v('s-tad'),trw:v('s-trw'),tro:v('s-tro'),until:v('s-until'),name:v('s-name'),pw:$('#s-pw').value,pw2:$('#s-pw2').value};
+  if(!f.owner||!f.app||!f.data)return err('Bitte Organisation und beide Repositorys eintragen.');
+  if(!f.tad||!f.trw)return err('Admin-Token und Team-Token werden gebraucht.');
+  if(!f.name)return err('Bitte deinen Namen (Kürzel) eintragen.');
+  if(f.pw.length<10)return err('Das Passwort braucht mindestens 10 Zeichen.');
+  if(f.pw!==f.pw2)return err('Die beiden Passwörter sind nicht gleich.');
+  bt.disabled=true;bt.textContent='Richte ein …';
+  try{CFG={owner:f.owner,app:f.app,data:f.data,until:f.until};
+    const chk=async(repo,t,what)=>{const r=await api('GET',`/repos/${encodeURIComponent(f.owner)}/${encodeURIComponent(repo)}`,t);if(!r.ok)throw await apiErr(r,what)};
+    await chk(f.app,f.tad,'Admin-Token, Programm-Repository');await chk(f.data,f.tad,'Admin-Token, Daten-Repository');await chk(f.data,f.trw,'Team-Token');if(f.tro)await chk(f.data,f.tro,'Lese-Token');
+    if(await getFile(f.app,VPATH,f.tad))throw new Error('Es gibt schon eine Zugangsdatei. Bitte Seite neu laden und anmelden.');
+    if(await getFile(f.data,DPATH,f.trw))throw new Error(`Im Daten-Repository liegt schon „${DPATH}“. Ohne passende Zugangsdatei lässt sie sich nicht öffnen. Lösche sie dort oder nimm ein leeres Repository.`);
+    const P={keys:[await expAes(await newAes())],tok:{rw:f.trw,ro:f.tro,ad:f.tad},ak:await expAes(await newAes())},id=await userId(f.name);CODE=genCode();
+    const vault={app:'Schulplaner-Zugang',v:1,cfg:CFG,users:[await makeEntry(id,f.pw,payFor(f.name,'admin',P)),await makeEntry('notfall',normCode(CODE),payFor('Notfallcode','admin',P))],
+      roster:await enc(await impAes(P.ak),te.encode(JSON.stringify([{id,name:f.name,role:'admin',since:stamp()}]))),ts:stamp()};
+    await putFile(f.app,VPATH,f.tad,JSON.stringify(vault,null,1),null,'Planer eingerichtet');V=vault;
+    const o=await openEntry(vault.users[0],f.pw);await setSession(id,o.priv,o.payload);
+    data=fresh();dsha=null;mode='ready';await write();mode='code';render();
+  }catch(e){err(e.message||'Das hat nicht geklappt.');bt.disabled=false;bt.textContent='Einrichten'}
+}
+
+/* ---------- Benutzer & Zugang (nur Admin) ---------- */
+const ov3=$('#ov3'),adm=$('#adm');let ADM={R:[],out:'',vers:null,arm:''};
+const P0=()=>SES.payload;
+async function readRoster(v,ak){return JSON.parse(td.decode(await dec(await impAes(ak||P0().ak),v.roster)))}
+async function encRoster(ak,list){return enc(await impAes(ak),te.encode(JSON.stringify(list)))}
+async function vaultOp(fn,tk){const t=tk||P0().tok.ad;if(!t)throw new Error('Für diese Aktion fehlt der Admin-Token.');
+  for(let i=0;i<3;i++){const f=await getFile(CFG.app,VPATH,t);if(!f)throw new Error('Die Zugangsdatei wurde nicht gefunden.');const v=JSON.parse(f.text),res=await fn(v);v.ts=stamp();
+    try{await putFile(CFG.app,VPATH,t,JSON.stringify(v,null,1),f.sha,'Zugang aktualisiert');V=v;CFG=v.cfg;return res}catch(e){if(!e.conflict)throw e}}
+  throw new Error('Die Zugangsdatei wurde gleichzeitig geändert. Bitte noch einmal versuchen.')}
+async function reboxAll(v,P,R){for(const e of v.users){const r=e.id==='notfall'?{name:'Notfallcode',role:'admin'}:R.find(x=>x.id===e.id);if(r)e.box=await box(e.pub,payFor(r.name,r.role,P))}}
+async function ownRefresh(){const e=V.users.find(x=>x.id===SES.id);if(e)await setSession(SES.id,SES.priv,await unbox(SES.priv,e.box))}
+async function openAdmin(rec){if(!isAdmin())return;ov3.classList.add('open');adm.innerHTML='<p class="meta">Lade Konten …</p>';ADM.rec=!!rec;
+  ADM.warn='';
+  try{let v=null;try{const f=await getFile(CFG.app,VPATH,P0().tok.ad);v=f&&JSON.parse(f.text)}catch(x){if(x.status!==401&&x.status!==403&&x.status!==404)throw x;ADM.warn='Mit dem gespeicherten Admin-Token kommt der Planer nicht mehr an GitHub heran, vermutlich ist er abgelaufen. Lege auf GitHub neue Tokens an und trage sie unten bei „Zugangsschlüssel“ ein.';v=await loadVault()}
+    if(!v)throw new Error('Die Zugangsdatei wurde nicht gefunden.');V=v;CFG=V.cfg;ADM.R=await readRoster(V);renderAdmin()}catch(e){adm.innerHTML=`<h2>Benutzer &amp; Zugang</h2><p class="err">${esc(e.message)}</p><div class="acts"><span class="sp"></span><button class="btn pri" type="button" data-act="close">Schließen</button></div>`}}
+function renderAdmin(){
+  const R=ADM.R,opt=r=>Object.entries(ROLE).map(([k,l])=>`<option value="${k}"${k===r?' selected':''}>${l}</option>`).join('');
+  const until=CFG.until?`Die Tokens laufen am ${fmt(dn(CFG.until),1)} ab.`:'Kein Ablaufdatum hinterlegt.';
+  adm.innerHTML=`<h2>Benutzer &amp; Zugang</h2>
+  ${ADM.warn?`<p class="bn">${esc(ADM.warn)}</p>`:''}
+  ${ADM.rec?'<p class="pr">Du bist mit dem Notfallcode angemeldet. Setze jetzt bei deinem Konto ein neues Passwort und erstelle danach unten einen neuen Notfallcode.</p>':''}
+  ${ADM.out?`<div class="pr out">${ADM.out}</div>`:''}
+  <h3>Konten</h3><div class="ul">${R.map(u=>`<div class="ur" data-u="${esc(u.id)}"><b>${esc(u.name)}${u.id===SES.id?' <span class="tag">du</span>':''}</b><select class="urole" aria-label="Rolle von ${esc(u.name)}">${opt(u.role)}</select><button class="btn sm" type="button" data-act="pw">Neues Passwort</button><button class="btn sm del" type="button" data-act="del">${ADM.arm==='del:'+u.id?'Wirklich löschen?':'Löschen'}</button></div>`).join('')}</div>
+  <h3>Neues Konto</h3><form id="a-new" class="nrow"><input id="a-name" placeholder="Name (Kürzel)" maxlength="30" aria-label="Name"><select id="a-role" aria-label="Rolle">${opt('editor')}</select><input id="a-pw" placeholder="Start-Passwort" aria-label="Start-Passwort" autocomplete="off"><button class="btn sm" type="button" data-act="gen">Vorschlag</button><button class="btn pri sm">Anlegen</button></form>
+  <p class="meta">Gib Name und Passwort persönlich weiter. Neue Konten funktionieren nach etwa einer Minute.</p>
+  <h3>Zugangsschlüssel (Tokens)</h3><p class="meta">${until} Leere Felder bleiben unverändert.</p>
+  <form id="a-tok" class="frm"><div class="two"><input id="t-rw" type="password" placeholder="neuer Team-Token" aria-label="neuer Team-Token"><input id="t-ro" type="password" placeholder="neuer Lese-Token" aria-label="neuer Lese-Token"></div><div class="two"><input id="t-ad" type="password" placeholder="neuer Admin-Token" aria-label="neuer Admin-Token"><input id="t-until" type="date" aria-label="gültig bis" value="${esc(CFG.until||'')}"></div><div class="acts"><button class="btn sm">Tokens ersetzen</button></div></form>
+  <h3>Sicherheit</h3><p class="meta">Nach dem Löschen eines Kontos: Daten-Schlüssel erneuern und auf GitHub die Tokens austauschen.</p>
+  <div class="acts"><button class="btn sm" type="button" data-act="rekey">${ADM.arm==='rekey'?'Wirklich erneuern?':'Daten-Schlüssel erneuern'}</button><button class="btn sm" type="button" data-act="code">Neuen Notfallcode erstellen</button></div>
+  <h3>Frühere Stände</h3>${ADM.vers?(ADM.vers.length?`<div class="vl">${ADM.vers.map(c=>`<div class="vr"><span>${esc(c.when)}</span><button class="btn sm" type="button" data-act="restore" data-sha="${esc(c.sha)}">${ADM.arm==='res:'+c.sha?'Wirklich zurückholen?':'Zurückholen'}</button></div>`).join('')}</div>`:'<p class="meta">Keine früheren Stände gefunden.</p>'):'<div class="acts"><button class="btn sm" type="button" data-act="vers">Liste laden</button></div>'}
+  <p class="err" id="a-err" role="alert"></p>
+  <div class="acts"><span class="sp"></span><button class="btn pri" type="button" data-act="close">Fertig</button></div>`;
+}
+async function admRun(fn,okMsg){const e=$('#a-err');if(e)e.textContent='';adm.classList.add('busy');try{const m=await fn();if(okMsg||m)toast(m||okMsg);ADM.R=await readRoster(V);renderAdmin()}catch(x){renderAdmin();$('#a-err').textContent=x.message||'Das hat nicht geklappt.'}adm.classList.remove('busy')}
+const admins=()=>ADM.R.filter(u=>u.role==='admin').length;
+adm.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,row=b.closest('[data-u]'),uid=row&&row.dataset.u,u=ADM.R.find(x=>x.id===uid);
+  if(act==='close'){ov3.classList.remove('open');ADM.out='';ADM.arm='';ADM.vers=null;return}
+  if(act==='gen'){$('#a-pw').value=genPw();return}
+  if(act==='pw'&&u){const pw=genPw();return admRun(async()=>{await vaultOp(async v=>{const i=v.users.findIndex(x=>x.id===uid);if(i<0)throw new Error('Konto nicht gefunden.');v.users[i]=await makeEntry(uid,pw,payFor(u.name,u.role,P0()))});
+    if(uid===SES.id){const o=await openEntry(V.users.find(x=>x.id===uid),pw);await setSession(uid,o.priv,o.payload);if(await idb('get','ses'))await remember(uid,o.raw);ADM.rec=false}
+    ADM.out=`Neues Passwort für <b>${esc(u.name)}</b>: <span class="code sm">${esc(pw)}</span><br>Persönlich weitergeben. Es gilt nach etwa einer Minute.`})}
+  if(act==='del'&&u){if(uid===SES.id){$('#a-err').textContent='Dein eigenes Konto kannst du nicht löschen.';return}
+    if(u.role==='admin'&&admins()<2){$('#a-err').textContent='Es muss mindestens ein Admin bleiben.';return}
+    if(ADM.arm!=='del:'+uid){ADM.arm='del:'+uid;return renderAdmin()}ADM.arm='';
+    return admRun(async()=>{await vaultOp(async v=>{v.users=v.users.filter(x=>x.id!==uid);const R=await readRoster(v);v.roster=await encRoster(P0().ak,R.filter(x=>x.id!==uid))});
+      ADM.out=`<b>${esc(u.name)}</b> wurde gelöscht. Für volle Sicherheit jetzt „Daten-Schlüssel erneuern“ und auf GitHub neue Tokens anlegen.`})}
+  if(act==='rekey'){if(ADM.arm!=='rekey'){ADM.arm='rekey';return renderAdmin()}ADM.arm='';
+    return admRun(async()=>{const P=P0(),P2={...P,keys:[await expAes(await newAes()),P.keys[0]],ak:await expAes(await newAes())};
+      await vaultOp(async v=>{const R=await readRoster(v,P.ak);await reboxAll(v,P2,R);v.roster=await encRoster(P2.ak,R)});await ownRefresh();await write();
+      ADM.out='Neuer Daten-Schlüssel ist aktiv. Andere Geräte übernehmen ihn automatisch.'})}
+  if(act==='code'){const code=genCode();return admRun(async()=>{await vaultOp(async v=>{const ent=await makeEntry('notfall',normCode(code),payFor('Notfallcode','admin',P0())),i=v.users.findIndex(x=>x.id==='notfall');i<0?v.users.push(ent):v.users[i]=ent});
+    ADM.out=`Dein neuer Notfallcode: <span class="code sm">${esc(code)}</span><br>Jetzt ausdrucken oder sicher notieren. Der alte Code gilt nicht mehr.`})}
+  if(act==='vers')return admRun(async()=>{const r=await api('GET',`/repos/${encodeURIComponent(CFG.owner)}/${encodeURIComponent(CFG.data)}/commits?path=${DPATH}&per_page=30`,tokR());if(!r.ok)throw await apiErr(r);
+    ADM.vers=(await r.json()).map(c=>{const d=new Date(c.commit.committer?c.commit.committer.date:c.commit.author.date);return{sha:c.sha,when:`${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()}, ${p2(d.getHours())}:${p2(d.getMinutes())} Uhr`}})});
+  if(act==='restore'){const sha=b.dataset.sha;if(ADM.arm!=='res:'+sha){ADM.arm='res:'+sha;return renderAdmin()}ADM.arm='';
+    return admRun(async()=>{const f=await getFile(CFG.data,DPATH,tokR(),sha);if(!f)throw new Error('Dieser Stand wurde nicht gefunden.');const old=await decData(f.text);
+      const prev=data;data=authoritative(old);render();queueSave();ADM.out='Der frühere Stand ist wiederhergestellt.';toast('Früherer Stand wiederhergestellt',()=>{data=authoritative(prev);render();queueSave()})})}
+});
+adm.addEventListener('change',e=>{const s=e.target.closest('.urole');if(!s)return;const uid=s.closest('[data-u]').dataset.u,u=ADM.R.find(x=>x.id===uid),role=s.value;
+  if(u.role==='admin'&&role!=='admin'&&admins()<2){s.value='admin';$('#a-err').textContent='Es muss mindestens ein Admin bleiben.';return}
+  admRun(async()=>{await vaultOp(async v=>{const R=await readRoster(v),x=R.find(y=>y.id===uid),en=v.users.find(y=>y.id===uid);x.role=role;en.box=await box(en.pub,payFor(x.name,role,P0()));v.roster=await encRoster(P0().ak,R)});
+    if(uid===SES.id){await ownRefresh();render()}ADM.out=`<b>${esc(u.name)}</b> hat jetzt die Rolle „${ROLE[role]}“. Das gilt auf den Geräten nach wenigen Minuten.`})});
+adm.addEventListener('submit',e=>{e.preventDefault();
+  if(e.target.id==='a-new'){const name=$('#a-name').value.trim(),role=$('#a-role').value,pw=$('#a-pw').value;
+    if(!name){$('#a-err').textContent='Bitte einen Namen eintragen.';return}if(pw.length<10){$('#a-err').textContent='Das Start-Passwort braucht mindestens 10 Zeichen. „Vorschlag“ erzeugt eins.';return}
+    return admRun(async()=>{const id=await userId(name);await vaultOp(async v=>{const R=await readRoster(v);if(R.some(x=>x.id===id)||v.users.some(x=>x.id===id))throw new Error('Diesen Namen gibt es schon.');
+      v.users.push(await makeEntry(id,pw,payFor(name,role,P0())));R.push({id,name,role,since:stamp()});v.roster=await encRoster(P0().ak,R)});
+      ADM.out=`Konto <b>${esc(name)}</b> (${ROLE[role]}) angelegt. Passwort: <span class="code sm">${esc(pw)}</span><br>Persönlich weitergeben. Das Konto funktioniert nach etwa einer Minute.`})}
+  if(e.target.id==='a-tok'){const nv=id=>$('#'+id).value.trim(),P=P0(),tok={rw:nv('t-rw')||P.tok.rw,ro:nv('t-ro')||P.tok.ro,ad:nv('t-ad')||P.tok.ad},until=$('#t-until').value;
+    return admRun(async()=>{const chk=async(repo,t,w)=>{const r=await api('GET',`/repos/${encodeURIComponent(CFG.owner)}/${encodeURIComponent(repo)}`,t);if(!r.ok)throw await apiErr(r,w)};
+      if(nv('t-rw'))await chk(CFG.data,tok.rw,'Team-Token');if(nv('t-ro'))await chk(CFG.data,tok.ro,'Lese-Token');if(nv('t-ad')){await chk(CFG.app,tok.ad,'Admin-Token');await chk(CFG.data,tok.ad,'Admin-Token')}
+      const P2={...P,tok};await vaultOp(async v=>{v.cfg.until=until;const R=await readRoster(v);await reboxAll(v,P2,R)},nv('t-ad')||undefined);
+      await ownRefresh();ADM.out='Die Tokens sind ersetzt. Lösche die alten Tokens jetzt auf GitHub.'})}
+});
+
+/* ---------- Sicherung ---------- */
+function download(){if(!data)return;const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=`Schulplaner-Sicherung ${iso(today())}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+  toast('Sicherung heruntergeladen. Bitte sicher aufbewahren, sie ist unverschlüsselt.')}
+let IMP=null;const ov4=$('#ov4');
+$('#f-imp').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+  try{IMP=norm(JSON.parse(await f.text()))}catch(x){IMP=null;return toast('Das ist keine Sicherung des Planers.')}
+  $('#imp-info').textContent=`„${f.name}“ enthält ${IMP.aufgaben.length} Aufgaben in ${IMP.bereiche.length} Bereichen${IMP.gespeichert?`, Stand ${fmt(dn(String(IMP.gespeichert).slice(0,10)),1)}`:''}.`;
+  $('#imp-rep').hidden=!isAdmin();$('#imp-rep').textContent='Aktuellen Stand ersetzen';ov4.classList.add('open')};
+$('#imp-merge').onclick=()=>{if(!IMP||!canEdit())return;const nb=TK().length;data=merge(data,IMP);render();queueSave();ov4.classList.remove('open');toast(`Zusammengeführt: jetzt ${TK().length} Aufgaben (vorher ${nb}).`)};
+$('#imp-rep').onclick=()=>{if(!IMP||!isAdmin())return;const b=$('#imp-rep');if(b.textContent!=='Wirklich ersetzen?'){b.textContent='Wirklich ersetzen?';return}
+  const prev=data;data=authoritative(IMP);render();queueSave();ov4.classList.remove('open');toast('Stand aus der Sicherung übernommen.',()=>{data=authoritative(prev);render();queueSave()})};
+$('#imp-x').onclick=()=>ov4.classList.remove('open');
+
+/* ---------- Bereiche ---------- */
+function renderAreas(){
+  $('#alist').innerHTML=sorted().map(a=>{const n=TK().filter(t=>t.bereich===a.id).length;
+    return `<div class="ar" data-a="${esc(a.id)}"><input class="an" value="${esc(a.name)}" aria-label="Name des Bereichs" maxlength="60"><input class="ag" value="${esc(a.gruppe||'')}" aria-label="Reiter" placeholder="Reiter" maxlength="40"><select class="af" aria-label="Farbe">${Object.entries(COL).map(([k,l])=>`<option value="${k}"${col(a)===k?' selected':''}>${l}</option>`).join('')}</select><button class="btn del" type="button" data-adel${n?` disabled title="${n} Aufgaben, bitte erst verschieben"`:''} aria-label="Bereich löschen">✕</button></div>`}).join('');
+}
+$('#alist').addEventListener('change',e=>{const r=e.target.closest('[data-a]');if(!r)return;const a=area(r.dataset.a);if(!a)return;const f=e.target.classList.contains('an')?'name':e.target.classList.contains('ag')?'gruppe':'farbe',v=e.target.value.trim();if(f==='name'&&!v)return;putItem('bereiche',{...a,[f]:v})});
+$('#alist').addEventListener('click',e=>{const b=e.target.closest('[data-adel]');if(!b||b.disabled)return;delItem('bereiche',b.closest('[data-a]').dataset.a);renderAreas()});
+$('#a-add').onclick=()=>{putItem('bereiche',{id:newId(),name:'Neuer Bereich',gruppe:'Weitere',farbe:'grau',pos:Math.max(0,...A().map(a=>+a.pos||0))+1});renderAreas()};
+$('#b-areas').onclick=()=>{renderAreas();ov2.classList.add('open')};
+$('#b-new').onclick=()=>openTask(null);
+
+/* ---------- Bedienung ---------- */
+board.addEventListener('click',e=>{
+  if(e.target.closest('select'))return;
+  const id=e.target.id;
+  if(id==='l-mode'){mode=mode==='login'?'recover':'login';return render()}
+  if(id==='c-copy'){try{navigator.clipboard.writeText(CODE).then(()=>toast('Kopiert'))}catch(x){}return}
+  if(id==='c-print')return window.print();
+  if(id==='c-ok'){$('#c-go').disabled=!e.target.checked;return}
+  if(id==='c-go'){CODE='';mode='ready';jump=true;return render()}
+  if(id==='e-retry')return location.reload();
+  if(id==='e-out')return logout();
+  if(e.target.closest('#b-seed')){if(!canEdit())return;data.bereiche=fresh().bereiche;render();return queueSave()}
+  const ad=e.target.closest('[data-add]');if(ad)return openTask(null,ad.dataset.add);
+  const sb=e.target.closest('[data-sub]');if(sb){const p=TK().find(x=>x.id===sb.dataset.sub);if(p)openTask(null,p.bereich,false,p.id);return}
+  const tg=e.target.closest('[data-tog]');if(tg){const id=tg.dataset.tog;S.shut.has(id)?S.shut.delete(id):S.shut.add(id);ls.set('shut',[...S.shut]);return render()}
+  const r=e.target.closest('[data-id]');if(r){const t=TK().find(x=>x.id===r.dataset.id);if(t)openTask(t)}});
+board.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}});
+board.addEventListener('change',e=>{const s=e.target.closest('[data-qs]');if(!s)return;const t=TK().find(x=>x.id===s.dataset.qs);if(t)putItem('aufgaben',{...t,status:s.value})});
+$('#v-view').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.view=b.dataset.v;ls.set('view',S.view);jump=true;render()};
+$('#v-zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(!b)return;S.zoom=b.dataset.z;ls.set('zoom',S.zoom);jump=true;render()};
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;S.tab=b.dataset.tab;ls.set('tab',S.tab);render()};
+$('#figs').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;S.focus=S.focus===b.dataset.f?null:b.dataset.f;render()};
+const sy=$('#f-sy');sy.innerHTML=[...new Set([curSY-1,curSY,curSY+1,curSY+2,S.sy])].sort().map(y=>`<option value="${y}">${y}/${String(y+1).slice(2)}</option>`).join('');sy.value=S.sy;
+sy.onchange=()=>{S.sy=+sy.value;ls.set('sy',S.sy);jump=true;render()};
+board.addEventListener('click',e=>{const h=e.target.closest('[data-sy]');if(!h)return;S.sy=+h.dataset.sy;ls.set('sy',S.sy);fillSY();jump=true;render()});
+$('#f-mine').checked=S.mine;$('#f-me').value=S.me;$('#f-done').checked=S.hide;
+$('#f-mine').onchange=e=>{S.mine=e.target.checked;ls.set('mine',S.mine);if(S.mine&&!S.me)$('#f-me').focus();render()};
+$('#f-me').oninput=e=>{S.me=e.target.value.trim();ls.set('me',S.me);if(S.mine)render()};
+$('#f-done').onchange=e=>{S.hide=e.target.checked;ls.set('hide',S.hide);render()};
+$('#f-q').oninput=e=>{S.q=e.target.value;render()};
+$('#b-print').onclick=()=>window.print();
+$('#b-out').onclick=()=>logout();
+$('#b-dl').onclick=download;
+$('#b-imp').onclick=()=>{if(!canEdit())return;$('#f-imp').value='';$('#f-imp').click()};
+$('#b-admin').onclick=()=>openAdmin(false);
+board.addEventListener('submit',async e=>{e.preventDefault();
+  if(e.target.id==='sf')return doSetup();
+  if(e.target.id==='lf'){const bt=$('#l-go'),er=$('#l-err'),isCode=mode==='recover';er.textContent='';bt.disabled=true;bt.textContent='Prüfe …';
+    try{await login(isCode?'':$('#l-name').value,$('#l-pw').value,!isCode&&$('#l-rem').checked,isCode)}
+    catch(x){if(mode==='login'||mode==='recover'){er.textContent=x.message;bt.disabled=false;bt.textContent='Anmelden'}else{mode='error';errMsg=x.message;render()}}}});
+addEventListener('beforeprint',()=>{printing=true;if(mode==='ready')render()});
+addEventListener('afterprint',()=>{printing=false;if(mode==='ready')render()});
+addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue=''}});
+addEventListener('focus',()=>pull());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+setInterval(()=>{if(!document.hidden)pull()},20000);
+let lw=0;new ResizeObserver(()=>{const w=board.clientWidth;if(Math.abs(w-lw)>8){lw=w;if(mode==='ready'&&S.view==='gantt'&&S.zoom==='jahr'&&!printing)render()}}).observe(board);
+
+async function boot(){
+  mode='load';render();
+  if(!window.crypto||!crypto.subtle){mode='error';errMsg='Dieser Browser kann nicht sicher verschlüsseln. Bitte die Seite über https öffnen (Adresse beginnt mit https://).';return render()}
+  try{V=await loadVault()}catch(e){mode='error';errMsg=e.message;return render()}
+  if(!V){const g=guessRepo();CFG={owner:g?g.owner:'',app:g?g.app:'',data:'planer-daten'};mode='setup';return render()}
+  CFG=V.cfg;if(await resume())return;mode='login';render();
+}
+boot();
+}
+</script>
+</body>
+</html>
