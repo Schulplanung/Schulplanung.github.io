@@ -1,0 +1,47 @@
+{
+ "app": "Schulplaner-Zugang",
+ "v": 1,
+ "cfg": {
+  "owner": "schulplanung",
+  "app": "schulplanung.github.io",
+  "data": "planer-daten",
+  "until": "2027-12-09"
+ },
+ "users": [
+  {
+   "id": "T5BQ+ADgwizXR8kT0TmWAF",
+   "salt": "obbnNj2EBn1mDlg/pQyAiA==",
+   "iter": 600000,
+   "pub": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1dzwL/RrPGQNwaCebr8ESoBHTi9Y4w0whn5OF796X5xk8PBPRU1GPiHFOMwqv1OZ75QmbNfjOtZNsCbbRvnz6Q==",
+   "priv": {
+    "iv": "9w5w7QKZXPZKazsz",
+    "ct": "yrGRm51wgnldijDEBKQuJ0BTu7ndWGalpjwT9URXgBa23AUx9KhT1qgv3lT00+LUQJj8S0w4qCtu7UQ1I4ih7UdS3KlojOHK4ILpCdPQWkfqyBzwpnzgVLB4F+EQSAJdQASNEqgdr0f3jbKXTcNbGhL7tWEjXFv2QSqG4q4UuGpP9jAFnOJK5OurwfHeGj0QIg3i89xwkn2VTw=="
+   },
+   "box": {
+    "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE26BX5VutQ5iX5gGlhdXesvxwDw+68yl8o7GKRQl/6ukPVxrpSXmf7GffupUIgnEsIyYsJEhJzmPmALt43qxOFg==",
+    "iv": "JbgsDxLv0Wddt3if",
+    "ct": "JJ8KSLGwqrljFwtEJQ0UH9yL9CPir4G8h5AstxCSHzvhgF9LnM8pQx4eSK1V0oP9kC6WUeUwHEuwbmY9rF9EKSzielZe0TCqd6XLdhcqqhvJj9dEbhxczmMZ1ra803Oh2uWFcA+u0zSKr77/0ypxHFV4c68o/AdhJb6GwoN7UiFUb/ar6asAT+V6aqxO4Ty68RxdM81CZGeW+2Loi8E3VnTnN1UYE71JLrl/g610mvI5E8N25sd40WMgY2dSBirAHVXg1lL/ZimF6Jwlr02S091qbiHqBHcMfQp8Pxie/h7J3J2ZNQU1NXt+5/Qw+6TLwlD8AR7ljh5qfFLHbzoHDJMVq0H7S1vkDS9mGoW3i6a5al5YclFQhA3jQfshLfmyTcbc9SIXRCW44HutY+97h2yUbaSomKcngg9g3x+xoWjv9ZudhFyDkmB1c78a55D+vRL2NilnfcjYk25l9mUQQfiXYre3wfb88hMtVxrb0HrZHHek+p0zcSTCoSumv2HOtStmXHbN61g1ImnSdwlsoWFGyt0mcCQSP9OkIkQJqINCntEkf/+qSwGBeLS84i6SiDAAUlJge2nEiyh8YniR/gmr0nXytc6YMDLlfAr9hTw="
+   }
+  },
+  {
+   "id": "notfall",
+   "salt": "JxX/TYtffI+qqUpy2yKwIw==",
+   "iter": 600000,
+   "pub": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiVaQnIt1yRXOmJia8wjROs071e6e3Lx0gCfZv8yKR6ROmsTAId3CTrZzA6yK5k7zuQ7uOT1Eh5dyWdtBDFKDkg==",
+   "priv": {
+    "iv": "Ptj4AXJq8tIBOJSb",
+    "ct": "6UG9u6LTL0B67AkX9pSbLuigRgGrGMkSzzfDE34OrXGifaEE9eRlgd1F9lzamM+iTsfES48EXpP2oyBWdTSTBz1MbxPfvM9sktgt6PlLfCM9nh0W8CEVsy+Wmjoib92LplEyhGYjWCb0iXe9mzpynek2ZUKWULRnWknn6X6hCcSNCV1dYUQuqHiEpWiO+jV+z77UwCbtzdgYpA=="
+   },
+   "box": {
+    "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2mqXlxFqeAW1BtPZqghj5ZYSVA3izCxrghplkIFoX7ErGt9FWnq4eE5mJ8MD92BReISzNUd67r80qlKrchWi7w==",
+    "iv": "MchQ/0ZsepfgTAXx",
+    "ct": "czA7G8zZepWUz2hEQgKX8WrZQgcBdrwAvH2XcTrHoJvlcHIbfOMr5e6xS4Z/sB29zaEVrtCYPLNct90euyzq8YT4X3ymKiSYfxmNMskzlfuWCFEh1DqRgR1gfajO2CYSSEYmekaAzEsoedopehPllge7kUQPp0Pjw7WB5GyHVv5v0RR0nFIDLfBURKOeqJ0bHKkBKVEx+PqSfZ6GcXyN5NyMOS6u8vvK5y6B+CYpvVomoaPCgf0Hmgv2yuzEoqKunv4zIyXrEK3hFTxmB8H5LqCb2FigH6ukrqChgKF4NI4nCPLtzaGxR/b2Zf/Utzx9uA9JfDFxxix81O9p+vvl8NmdXK4aaTBC2HKigYAUbM57zHy12JWqE6h2frpTAyRIl9IlwcKDfRlDIMOc+8P8XMKSkHavocrIY+yDrRPxOnVA1HkaY6+dbJS5jlf5HIVdJFIQ/p6Vk4AUF9ETse3riuQ8VwEwuODiQCX5KNW01oAP+V8d2HKvJuJ2DZhSLFpE6cKhQyfmaE8jUfTSNzRDaHSZXONpv9DJSTVLyPatFK0SvF1Zt91mujdfCs6alzOaAvG1Nnzbmz3o9OXogWsNfMgYEqgAjsDDvh1vys2ismKITFQN8Rg3yw=="
+   }
+  }
+ ],
+ "roster": {
+  "iv": "bXpH6Eb/LCRxFt98",
+  "ct": "kUE0uicxrNUaGhx6Rl3H1hlvP22Q7Jg11hXEg9Rf3Fo/D+5XPb5gdhcw6JpZA872lTMtn6zXS9xoDKcL0gIUY3LSLRargVLau6bOOBwGK0R2NDz59UZi/By2GG376c28zWY9+w+KW1ERLE8="
+ },
+ "ts": "2026-12-08 15:07:11"
+}
