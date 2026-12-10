@@ -189,6 +189,19 @@ button.fg{cursor:pointer}
 .busy{opacity:.6;pointer-events:none}
 .bn{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:#fff3cd;border-radius:12px;padding:8px 14px;margin:0 0 12px;font-size:15px}
 body.ro .addb,body.ro .add,body.ro .sub,body.ro #b-new{display:none!important}
+.lk{width:13px;height:13px;flex:none;fill:currentColor;vertical-align:-1px}
+.tab .lk{margin-left:6px;color:var(--mute)}
+.pv{display:inline-flex;align-items:center;color:var(--mute);margin-left:6px}
+.vis{margin:-4px 0 12px;display:flex;align-items:center;gap:6px}
+.vis.pvt{color:var(--ink);font-weight:600}
+.ash{display:flex;align-items:center;gap:8px}
+.ar.pa{grid-template-columns:minmax(0,2fr) auto auto}
+.gr{border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}
+.grh{display:flex;align-items:center;gap:8px}
+.grh input{flex:1;font-weight:600}
+.gm{display:flex;flex-wrap:wrap;gap:4px 16px;padding-top:8px}
+.gmc{display:inline-flex;align-items:center;gap:6px;min-height:36px;font-size:15px;cursor:pointer}
+.nrow2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 @media(hover:none){.sub{opacity:1}}
 @media(max-width:600px){.ur{grid-template-columns:minmax(0,1fr) auto}.nrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 </style>
@@ -204,7 +217,7 @@ body.ro .addb,body.ro .add,body.ro .sub,body.ro #b-new{display:none!important}
   <span><i class="amp">✓</i>erledigt</span>
   <span><i class="dot" style="--c:var(--ink);transform:rotate(45deg)"></i>Meilenstein</span>
 </div>
-<div class="band foot"><p>Die Aufgaben liegen verschlüsselt im privaten Daten-Repository. Ohne Konto kann sie niemand lesen, auch GitHub nicht. Ferientermine: Hessisches Kultusministerium, bewegliche Ferientage legt euer Schulamt fest. Bitte Kürzel statt voller Namen und keine Daten über Schülerinnen und Schüler eintragen.</p>
+<div class="band foot"><p>Die Aufgaben liegen verschlüsselt im privaten Daten-Repository. Ohne Konto kann sie niemand lesen, auch GitHub nicht. Bereiche mit Schloss zeigt der Planer nur dir („Mein Bereich“) oder nur den Mitgliedern eines geschlossenen Bereichs. Sicherungen werden mit einem eigenen Passwort verschlüsselt. Ferientermine: Hessisches Kultusministerium, bewegliche Ferientage legt euer Schulamt fest. Bitte Kürzel statt voller Namen und keine Daten über Schülerinnen und Schüler eintragen.</p>
 <p class="flinks"><button type="button" id="b-dl">Sicherung herunterladen</button><button type="button" id="b-imp">Sicherung einspielen</button><button type="button" id="b-areas">Bereiche verwalten</button><button type="button" id="b-admin">Benutzer &amp; Zugang</button></p><input type="file" id="f-imp" accept=".json,application/json" hidden></div>
 
 <style>
@@ -247,6 +260,7 @@ body.ro .addb,body.ro .add,body.ro .sub,body.ro #b-new{display:none!important}
       <div class="fl"><label for="f-bereich">Bereich</label><select id="f-bereich"></select></div>
       <div class="fl"><label for="f-wer">Wer? (Kürzel)</label><input id="f-wer" placeholder="z. B. MÜ, KR oder alle" maxlength="80" autocomplete="off"></div>
     </div>
+    <p class="meta vis" id="f-vis"></p>
     <div class="fl"><label for="f-par">Gehört zu</label><select id="f-par"></select></div>
     <label class="chk"><input type="checkbox" id="f-ms"> Meilenstein oder Frist (ein Tag)</label>
     <div class="two">
@@ -279,15 +293,21 @@ body.ro .addb,body.ro .add,body.ro .sub,body.ro #b-new{display:none!important}
 <div class="ov" id="ov2" role="dialog" aria-modal="true" aria-labelledby="a-h">
   <div class="dlg">
     <h2 id="a-h">Bereiche</h2>
-    <p class="meta">Name, Reiter und Farbe. Bereiche mit demselben Reiter erscheinen zusammen, so wie die drei Säulen unter „Startchancen“. Löschen geht nur, wenn ein Bereich leer ist.</p>
+    <p class="meta">Name, Reiter und Farbe. Gemeinsame Bereiche mit demselben Reiter erscheinen zusammen, so wie die drei Säulen unter „Startchancen“. „Mein Bereich“ und geschlossene Bereiche haben jeweils einen eigenen Reiter mit Schloss. Löschen geht nur, wenn ein Bereich leer ist.</p>
     <div id="alist"></div>
-    <div class="acts"><button class="btn" id="a-add" type="button">+ Bereich</button><span class="sp"></span><button class="btn pri" id="a-close" type="button">Fertig</button></div>
+    <div class="acts"><span class="sp"></span><button class="btn pri" id="a-close" type="button">Fertig</button></div>
   </div>
 </div>
 <div class="ov" id="ov3" role="dialog" aria-modal="true" aria-label="Benutzer und Zugang"><div class="dlg wide" id="adm"></div></div>
 <div class="ov" id="ov4" role="dialog" aria-modal="true" aria-labelledby="imp-h"><div class="dlg"><h2 id="imp-h">Sicherung einspielen</h2><p id="imp-info"></p>
-<p class="meta">„Zusammenführen“ ist sicher: Von jeder Aufgabe bleibt die neueste Fassung erhalten. „Ersetzen“ macht den Stand der Sicherung verbindlich, neuere Änderungen gehen dabei verloren.</p>
-<div class="acts"><button class="btn pri" type="button" id="imp-merge">Zusammenführen</button><button class="btn del" type="button" id="imp-rep">Aktuellen Stand ersetzen</button><span class="sp"></span><button class="btn" type="button" id="imp-x">Abbrechen</button></div></div></div>
+<form id="imp-pwbox" class="frm" novalidate hidden><div class="fl"><label for="imp-pw">Sicherungs-Passwort</label><input id="imp-pw" type="password" autocomplete="off"></div><p class="err" id="imp-perr" role="alert"></p>
+<div class="acts"><button class="btn pri" id="imp-open">Öffnen</button><span class="sp"></span><button class="btn" type="button" data-impx>Abbrechen</button></div></form>
+<div id="imp-do" hidden><p class="meta">„Zusammenführen“ ist sicher: Von jeder Aufgabe bleibt die neueste Fassung erhalten. „Ersetzen“ macht den gemeinsamen Plan der Sicherung verbindlich, neuere Änderungen gehen dabei verloren.</p>
+<div class="acts"><button class="btn pri" type="button" id="imp-merge">Zusammenführen</button><button class="btn del" type="button" id="imp-rep">Gemeinsamen Plan ersetzen</button><span class="sp"></span><button class="btn" type="button" data-impx>Abbrechen</button></div></div></div></div>
+<div class="ov" id="ov5" role="dialog" aria-modal="true" aria-labelledby="dl-h"><form class="dlg" id="dl-f" novalidate><h2 id="dl-h">Sicherung herunterladen</h2><p id="dl-info"></p>
+<div class="two"><div class="fl"><label for="dl-pw">Sicherungs-Passwort</label><input id="dl-pw" type="password" autocomplete="new-password"></div><div class="fl"><label for="dl-pw2">Wiederholen</label><input id="dl-pw2" type="password" autocomplete="new-password"></div></div>
+<p class="meta">Mindestens 10 Zeichen. Ohne dieses Passwort lässt sich die Sicherung nicht mehr öffnen, auch nicht von dir. Bewahre es so auf wie den Notfallcode.</p>
+<p class="err" id="dl-err" role="alert"></p><div class="acts"><button class="btn pri" id="dl-go">Herunterladen</button><span class="sp"></span><button class="btn" type="button" id="dl-x">Abbrechen</button></div></form></div>
 <div class="toast" id="toast" role="status"><span id="t-msg"></span><button id="t-undo" type="button" hidden>Rückgängig</button></div>
 
 <script>
@@ -323,7 +343,7 @@ const ls={get(k,d){try{const v=localStorage.getItem('sp-'+k);return v==null?d:JS
 const idb=(op,k,v)=>new Promise(res=>{try{const r=indexedDB.open('schulplaner',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>res(null);r.onsuccess=()=>{try{const st=r.result.transaction('kv',op==='get'?'readonly':'readwrite').objectStore('kv'),q=op==='get'?st.get(k):st.put(v,k);q.onsuccess=()=>res(q.result??null);q.onerror=()=>res(null)}catch(e){res(null)}}}catch(e){res(null)}});
 const nowD=new Date(),curSY=nowD.getMonth()>=7?nowD.getFullYear():nowD.getFullYear()-1;
 const S={sy:ls.get('sy',curSY),view:ls.get('view','gantt'),zoom:ls.get('zoom','jahr'),tab:ls.get('tab','Alle'),mine:ls.get('mine',false),me:ls.get('me',''),hide:ls.get('hide',false),q:'',focus:null,shut:new Set(ls.get('shut',[])),lastArea:ls.get('lastArea','')};
-let T=today(),data=null,mode='load',saving=false,dirty=false,saveT=null,saveMsg='',errMsg='',editId=null,editOld=null,delArm=false,jump=true,printing=false;
+let T=today(),mode='load',errMsg='',editId=null,editOld=null,delArm=false,jump=true,printing=false;
 const board=$('#board'),ov=$('#ov'),ov2=$('#ov2'),dlg=$('#dlg');
 
 /* ---------- Daten: Format und Zusammenführen ---------- */
@@ -335,8 +355,8 @@ function merge(a,b){
   return{...b,...a,bereiche:mm(a.bereiche,b.bereiche),aufgaben:mm(a.aufgaben,b.aufgaben),geloescht:g};
 }
 /* einen Stand verbindlich machen (Wiederherstellen/Ersetzen): alles neu datieren, Fehlendes als gelöscht markieren */
-function authoritative(nd){const st=stamp(),ids=new Set([...nd.bereiche,...nd.aufgaben].map(o=>o.id)),g={...(data?data.geloescht:{}),...nd.geloescht};
-  for(const o of data?[...data.bereiche,...data.aufgaben]:[])if(!ids.has(o.id))g[o.id]=st;
+function authoritative(nd,cur){const st=stamp(),ids=new Set([...nd.bereiche,...nd.aufgaben].map(o=>o.id)),g={...(cur?cur.geloescht:{}),...nd.geloescht};
+  for(const o of cur?[...cur.bereiche,...cur.aufgaben]:[])if(!ids.has(o.id))g[o.id]=st;
   for(const k of ids)delete g[k];
   const re=o=>({...o,geaendert:st});return{...nd,bereiche:nd.bereiche.map(re),aufgaben:nd.aufgaben.map(re),geloescht:g}}
 
@@ -362,8 +382,15 @@ const userId=async n=>b64(await C.digest('SHA-256',te.encode('schulplaner:'+Stri
 async function makeEntry(id,pw,payload){const p=await C.generateKey(EC,true,['deriveBits']),salt=rnd(16),k=await kek(pw,salt,ITER),pub=b64(await C.exportKey('spki',p.publicKey));
   return{id,salt:b64(salt),iter:ITER,pub,priv:await enc(k,new Uint8Array(await C.exportKey('pkcs8',p.privateKey))),box:await box(pub,payload)}}
 async function openEntry(e,pw){const k=await kek(pw,ub64(e.salt),e.iter),raw=await dec(k,e.priv),priv=await C.importKey('pkcs8',raw,EC,false,['deriveBits']);return{priv,raw,payload:await unbox(priv,e.box)}}
-/* was eine Rolle bekommt: Lesende nur den Lese-Token, Bearbeitende den Schreib-Token, Admins alles */
-const payFor=(name,role,P)=>({name,role,keys:P.keys,tok:role==='admin'?{rw:P.tok.rw,ro:P.tok.ro||'',ad:P.tok.ad}:role==='editor'?{rw:P.tok.rw}:{ro:P.tok.ro||P.tok.rw},ak:role==='admin'?P.ak:null});
+/* was eine Rolle bekommt: Lesende nur den Lese-Token, Bearbeitende den Schreib-Token, Admins alles.
+   Dazu: pk = Schlüssel und Datei des persönlichen Bereichs (nicht für „Nur lesen“),
+   gk = Schlüssel der geschlossenen Bereiche, in denen das Konto Mitglied ist (mit den Namen aller Mitglieder). */
+const rid=()=>Array.from(rnd(12),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');
+const newPk=async()=>({k:await expAes(await newAes()),f:rid()});
+const NOTF={id:'notfall',name:'Notfallcode',role:'admin'};
+const gEntry=(g,R)=>({id:g.id,n:g.name,f:g.file,keys:g.keys,m:g.members.map(id=>(R.find(r=>r.id===id)||{}).name).filter(Boolean)});
+const payFor=(r,P,G,R)=>{const role=r.role;return{name:r.name,role,keys:P.keys,tok:role==='admin'?{rw:P.tok.rw,ro:P.tok.ro||'',ad:P.tok.ad}:role==='editor'?{rw:P.tok.rw}:{ro:P.tok.ro||P.tok.rw},ak:role==='admin'?P.ak:null,
+  pk:role!=='reader'&&r.pk?r.pk:null,gk:(G||[]).filter(g=>g.members.includes(r.id)).map(g=>gEntry(g,R||[]))}};
 const CODEA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const genCode=()=>Array.from(rnd(20),b=>CODEA[b%32]).join('').replace(/(.{4})(?=.)/g,'$1-');
 const normCode=c=>String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -391,15 +418,13 @@ async function loadVault(){let net=false;
   if(net)throw new Error('Die Zugangsdatei ließ sich nicht laden. Bitte Internetverbindung prüfen und neu laden.');return null}
 
 /* ---------- Sitzung ---------- */
-let SES=null,V=null,CFG=null,dsha=null,etag=null,lastVaultCheck=0;
+let SES=null,V=null,CFG=null,lastVaultCheck=0,lastSaved='',tokMsg='';
 const canEdit=()=>!!SES&&SES.role!=='reader',isAdmin=()=>!!SES&&SES.role==='admin';
 const tokR=()=>SES.payload.tok.rw||SES.payload.tok.ro,tokW=()=>SES.payload.tok.rw;
-async function setSession(id,priv,payload){const keys=new Map();for(const s of payload.keys||[])keys.set(await kidOf(s),await impAes(s));
-  SES={id,priv,payload,name:payload.name,role:payload.role,keys,cur:await kidOf(payload.keys[0]),ak:payload.ak?await impAes(payload.ak):null};
-  if(!S.me&&SES.name!=='Notfallcode'){S.me=SES.name;ls.set('me',S.me);$('#f-me').value=S.me}}
-async function encData(o){const k=SES.keys.get(SES.cur);return JSON.stringify({app:'Schulplaner-Daten',v:1,kid:SES.cur,...await enc(k,te.encode(JSON.stringify(o)))})}
-async function decData(txt){const w=JSON.parse(txt),ks=[SES.keys.get(w.kid),...SES.keys.values()].filter(Boolean);
-  for(const k of ks){try{return norm(JSON.parse(td.decode(await dec(k,w))))}catch(e){}}const x=new Error('Dieser Stand lässt sich mit deinem Schlüssel nicht öffnen.');x.key=true;throw x}
+async function setSession(id,priv,payload){
+  SES={id,priv,payload,name:payload.name,role:payload.role};
+  if(!S.me&&SES.name!=='Notfallcode'){S.me=SES.name;ls.set('me',S.me);$('#f-me').value=S.me}
+  return syncSpaces()}
 async function devKey(){let k=await idb('get','devkey');if(!k){k=await C.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);await idb('put','devkey',k)}return k}
 async function remember(id,raw){try{const k=await devKey();await idb('put','ses',{id,v:await enc(k,raw)})}catch(e){}}
 const forget=()=>idb('put','ses',null);
@@ -409,55 +434,109 @@ async function login(name,pw,rem,isCode){const id=isCode?'notfall':await userId(
   if(!e){await kek(pw,rnd(16),ITER);throw new Error(isCode?'Der Notfallcode stimmt nicht.':'Name oder Passwort stimmt nicht.')}
   let o;try{o=await openEntry(e,isCode?normCode(pw):pw)}catch(x){throw new Error(isCode?'Der Notfallcode stimmt nicht.':'Name oder Passwort stimmt nicht.')}
   if(rem&&!isCode)await remember(id,o.raw);await setSession(id,o.priv,o.payload);await loadData()}
-function logout(msg){SES=null;data=null;dsha=etag=null;dirty=false;forget();mode='login';render();if(msg)toast(msg)}
-/* Änderungen an der Zugangsdatei übernehmen (Rolle, neuer Schlüssel, Konto entfernt) */
+function logout(msg){for(const s of SP.values())clearTimeout(s.t);SES=null;SP=new Map();lastSaved='';tokMsg='';forget();mode='login';render();if(msg)toast(msg)}
+/* Änderungen an der Zugangsdatei übernehmen (Rolle, neuer Schlüssel, Mitgliedschaften, Konto entfernt) */
 async function refreshSession(force){if(!SES||(!force&&Date.now()-lastVaultCheck<240000))return;lastVaultCheck=Date.now();
   try{const v=await loadVault();if(!v)return;V=v;CFG=v.cfg;const e=v.users.find(u=>u.id===SES.id);if(!e)return logout('Dein Zugang wurde entfernt.');
-    const p=await unbox(SES.priv,e.box);if(JSON.stringify(p)!==JSON.stringify(SES.payload)){await setSession(SES.id,SES.priv,p);render()}}catch(x){if(x&&x.name==='OperationError')logout('Bitte neu anmelden.')}}
-async function loadData(){
-  try{mode='load';render();const f=await getFile(CFG.data,DPATH,tokR());
-    if(!f){if(!canEdit()){mode='error';errMsg='Es gibt noch keine Daten. Eine Person mit Bearbeitungsrecht muss den Planer einmal öffnen.';return render()}data=fresh();dsha=null;mode='ready';await write()}
-    else{data=await decData(f.text);dsha=f.sha;etag=f.etag;mode='ready'}
-    saveMsg='';jump=true;render();if(SES.name==='Notfallcode')openAdmin(true)}
-  catch(e){mode='error';errMsg=e.message||'Die Daten ließen sich nicht laden.';render()}}
-async function write(){
-  if(!SES||mode!=='ready'||!canEdit())return;saving=true;dirty=false;let merged=false;
-  try{for(let i=0;;i++){data.gespeichert=stamp();const txt=await encData(data);
-      try{dsha=await putFile(CFG.data,DPATH,tokW(),txt,dsha,'Planer aktualisiert');saveMsg='gespeichert '+data.gespeichert.slice(11,16)+' Uhr';break}
-      catch(e){if(!e.conflict||i>=4)throw e.conflict?new Error('Speichern kollidiert immer wieder. Bitte gleich noch einmal versuchen.'):e;
-        const f=await getFile(CFG.data,DPATH,tokR());if(f){data=merge(data,await decData(f.text));dsha=f.sha;merged=true}else dsha=null}}
-    if(merged)render()}
-  catch(e){saveMsg='nicht gespeichert';dirty=true;toast(e.message||'Speichern hat nicht geklappt.');if(e.key)refreshSession(true)}
-  saving=false;renderLive();if(dirty&&saveMsg!=='nicht gespeichert')queueSave()}
-const queueSave=()=>{if(!canEdit())return;dirty=true;saveMsg='speichert …';renderLive();clearTimeout(saveT);saveT=setTimeout(()=>{if(!saving)write();else queueSave()},700)};
-async function pull(){
-  if(mode!=='ready'||!SES)return;refreshSession();
-  if(dirty&&!saving&&saveMsg==='nicht gespeichert')return write();if(saving||dirty)return;
-  try{const r=await api('GET',cpath(CFG.data,DPATH),tokR(),null,etag?{'If-None-Match':etag}:{});
-    if(r.status===304)return;if(r.status===401){saveMsg='Token abgelaufen';renderLive();return}if(!r.ok)return;
-    const j=await r.json(),et=r.headers.get('ETag');if(j.sha===dsha){etag=et;return}
-    const f=j.content?{text:b64u8(j.content)}:await getFile(CFG.data,DPATH,tokR()),o=await decData(f.text);
-    if(saving||dirty)return;data=merge(data,o);dsha=j.sha;etag=et;render()}
-  catch(e){if(e.key)refreshSession(true)}}
+    const p=await unbox(SES.priv,e.box);if(JSON.stringify(p)!==JSON.stringify(SES.payload))await applyPayload(p)}catch(x){if(x&&x.name==='OperationError')logout('Bitte neu anmelden.')}}
+async function applyPayload(p){const nu=await setSession(SES.id,SES.priv,p);await Promise.all(nu.map(loadSpace));render()}
 
-const putItem=(key,o)=>{if(!canEdit())return toast('Du kannst hier nur lesen.');o.geaendert=stamp();if(key==='aufgaben')o.von=SES?SES.name:'';const L=data[key],i=L.findIndex(x=>x.id===o.id);i<0?L.push(o):L[i]=o;delete data.geloescht[o.id];render();queueSave()};
-const delItem=(key,id)=>{if(!canEdit())return;data[key]=data[key].filter(x=>x.id!==id);data.geloescht[id]=stamp();render();queueSave()};
+/* ---------- Räume: gemeinsamer Plan, „Mein Bereich“, geschlossene Bereiche ----------
+   Jeder Raum ist eine eigene verschlüsselte Datei im Daten-Repository mit eigenem Schlüssel.
+   Den Schlüssel für „Mein Bereich“ bekommt nur das eigene Konto, den eines geschlossenen Bereichs nur seine Mitglieder. */
+let SP=new Map();
+const SH=()=>SP.get('shared');
+const spaces=()=>[...SP.values()].filter(s=>s.data);
+const fpath=sp=>sp.kind==='shared'?DPATH:(sp.kind==='me'?'privat/':'gruppen/')+sp.file+'.json';
+const blank=a=>({app:'Schulplaner',version:1,bereiche:a?[a]:[],aufgaben:[],geloescht:{}});
+const freshFor=sp=>sp.kind==='shared'?fresh():blank({id:(sp.kind==='me'?'p-':'g-')+sp.file,name:sp.kind==='me'?'Meine Aufgaben':sp.name,gruppe:'',farbe:sp.kind==='me'?'grau':'himbeere',pos:1,geaendert:'2000-01-01 00:00:00'});
+async function keyMap(list){const m=new Map();for(const s of list||[])m.set(await kidOf(s),await impAes(s));return m}
+async function syncSpaces(){
+  const P=SES.payload,want=[{key:'shared',kind:'shared',name:'Gemeinsam',file:'',keys:P.keys}];
+  if(P.pk&&SES.role!=='reader')want.push({key:'me',kind:'me',name:'Mein Bereich',file:P.pk.f,keys:[P.pk.k]});
+  for(const g of P.gk||[])want.push({key:'g:'+g.id,kind:'group',gid:g.id,name:g.n,file:g.f,keys:g.keys,mem:g.m||[]});
+  const next=new Map(),added=[];
+  for(const w of want){const o=SP.get(w.key),keys=await keyMap(w.keys),cur=await kidOf(w.keys[0]);
+    if(o&&o.file===w.file){Object.assign(o,{name:w.name,mem:w.mem,keys,cur});next.set(w.key,o)}
+    else{const sp={...w,keys,cur,data:null,sha:null,etag:null,dirty:false,saving:false,failed:false,miss:0};next.set(w.key,sp);added.push(sp)}}
+  for(const[k,o]of SP)if(!next.has(k))clearTimeout(o.t);
+  SP=next;return added}
+async function encSpace(sp,o){return JSON.stringify({app:'Schulplaner-Daten',v:1,kid:sp.cur,...await enc(sp.keys.get(sp.cur),te.encode(JSON.stringify(o)))})}
+async function decSpace(sp,txt){const w=JSON.parse(txt),ks=[sp.keys.get(w.kid),...sp.keys.values()].filter(Boolean);
+  for(const k of ks){try{return norm(JSON.parse(td.decode(await dec(k,w))))}catch(e){}}const x=new Error('Dieser Stand lässt sich mit deinem Schlüssel nicht öffnen.');x.key=true;throw x}
+/* persönliche und geschlossene Bereiche: Datei wird erst beim ersten Eintrag angelegt */
+async function loadSpace(sp){try{const f=await getFile(CFG.data,fpath(sp),tokR());
+    if(f){sp.data=await decSpace(sp,f.text);sp.sha=f.sha;sp.etag=f.etag}else{sp.data=freshFor(sp);sp.sha=null;sp.miss=Date.now()}}
+  catch(e){sp.data=null;toast(`„${sp.name}“ ließ sich gerade nicht laden.`)}}
+async function loadData(){
+  try{mode='load';render();const sh=SH(),f=await getFile(CFG.data,DPATH,tokR());
+    if(!f&&!canEdit()){mode='error';errMsg='Es gibt noch keine Daten. Eine Person mit Bearbeitungsrecht muss den Planer einmal öffnen.';return render()}
+    if(f){sh.data=await decSpace(sh,f.text);sh.sha=f.sha;sh.etag=f.etag}else{sh.data=fresh();sh.sha=null}
+    await Promise.all([...SP.values()].filter(s=>s.kind!=='shared').map(loadSpace));
+    mode='ready';if(!f)await writeSpace(sh);
+    jump=true;render();if(SES.name==='Notfallcode')openAdmin(true);else if(isAdmin())upgradeVault()}
+  catch(e){mode='error';errMsg=e.message||'Die Daten ließen sich nicht laden.';render()}}
+async function writeSpace(sp){
+  if(!SES||mode!=='ready'||!canEdit()||!sp||!sp.data)return;sp.saving=true;sp.dirty=false;let merged=false;
+  try{for(let i=0;;i++){sp.data.gespeichert=stamp();const txt=await encSpace(sp,sp.data);
+      try{sp.sha=await putFile(CFG.data,fpath(sp),tokW(),txt,sp.sha,'Planer aktualisiert');sp.failed=false;lastSaved=sp.data.gespeichert;break}
+      catch(e){if(!e.conflict||i>=4)throw e.conflict?new Error('Speichern kollidiert immer wieder. Bitte gleich noch einmal versuchen.'):e;
+        const f=await getFile(CFG.data,fpath(sp),tokR());if(f){sp.data=merge(sp.data,await decSpace(sp,f.text));sp.sha=f.sha;merged=true}else sp.sha=null}}
+    if(merged)render()}
+  catch(e){sp.failed=true;sp.dirty=true;toast(e.message||'Speichern hat nicht geklappt.');if(e.key)refreshSession(true)}
+  sp.saving=false;renderLive();if(sp.dirty&&!sp.failed)queueSave(sp)}
+const queueSave=sp=>{if(!canEdit())return;sp=sp||SH();if(!sp)return;sp.dirty=true;renderLive();clearTimeout(sp.t);sp.t=setTimeout(()=>{if(!sp.saving)writeSpace(sp);else queueSave(sp)},700)};
+const busy=()=>[...SP.values()].some(s=>s.dirty||s.saving);
+const saveState=()=>{const s=[...SP.values()];return tokMsg||(s.some(x=>x.failed)?'nicht gespeichert':s.some(x=>x.dirty||x.saving)?'speichert …':lastSaved?'gespeichert '+lastSaved.slice(11,16)+' Uhr':'aktuell')};
+async function pull(){
+  if(mode!=='ready'||!SES)return;refreshSession();let changed=false;
+  for(const sp of [...SP.values()]){
+    if(sp.failed&&sp.dirty&&!sp.saving){writeSpace(sp);continue}
+    if(sp.saving||sp.dirty||!sp.data)continue;
+    if(!sp.sha&&sp.kind!=='shared'&&Date.now()-sp.miss<300000)continue;   /* noch nicht angelegt: nur alle 5 Minuten nachsehen */
+    try{const r=await api('GET',cpath(CFG.data,fpath(sp)),tokR(),null,sp.etag?{'If-None-Match':sp.etag}:{});
+      if(r.status===304)continue;if(r.status===401){tokMsg='Token abgelaufen';renderLive();return}
+      if(r.status===404){sp.miss=Date.now();continue}if(!r.ok)continue;tokMsg='';
+      const j=await r.json(),et=r.headers.get('ETag');if(j.sha===sp.sha){sp.etag=et;continue}
+      const f=j.content?{text:b64u8(j.content)}:await getFile(CFG.data,fpath(sp),tokR()),o=await decSpace(sp,f.text);
+      if(sp.saving||sp.dirty||!SP.has(sp.key))continue;sp.data=merge(sp.data,o);sp.sha=j.sha;sp.etag=et;changed=true}
+    catch(e){if(e.key)refreshSession(true)}}
+  if(changed)render()}
+
+const spOfArea=id=>{for(const s of SP.values())if(s.data&&s.data.bereiche.some(a=>a.id===id))return s;return null};
+const spOfTask=id=>{for(const s of SP.values())if(s.data&&s.data.aufgaben.some(t=>t.id===id))return s;return null};
+/* speichern in den Raum des Bereichs; wechselt eine Aufgabe den Raum, wird sie im alten Raum gelöscht */
+const putItem=(key,o,sp)=>{if(!canEdit())return toast('Du kannst hier nur lesen.');o.geaendert=stamp();
+  sp=sp||(key==='aufgaben'?spOfArea(o.bereich):spOfArea(o.id))||SH();
+  if(key==='aufgaben'){o.von=SES?SES.name:'';const old=spOfTask(o.id);if(old&&old!==sp){old.data.aufgaben=old.data.aufgaben.filter(x=>x.id!==o.id);old.data.geloescht[o.id]=o.geaendert;queueSave(old)}}
+  const L=sp.data[key],i=L.findIndex(x=>x.id===o.id);i<0?L.push(o):L[i]=o;delete sp.data.geloescht[o.id];render();queueSave(sp)};
+const delItem=(key,id)=>{if(!canEdit())return;const sp=key==='aufgaben'?spOfTask(id):spOfArea(id);if(!sp)return;sp.data[key]=sp.data[key].filter(x=>x.id!==id);sp.data.geloescht[id]=stamp();render();queueSave(sp)};
 
 /* ---------- Ansicht ---------- */
-const A=()=>data?data.bereiche:[],TK=()=>data?data.aufgaben:[];
-const sorted=()=>A().slice().sort((a,b)=>(+a.pos||99)-(+b.pos||99)||String(a.name).localeCompare(String(b.name)));
+const A=()=>spaces().flatMap(s=>s.data.bereiche),TK=()=>spaces().flatMap(s=>s.data.aufgaben);
+let AS=new Map();   /* Bereich-ID → Raum */
+const areaSp=id=>AS.get(id)||spOfArea(id);
+const RANK={shared:0,me:1,group:2};
+const sorted=()=>A().slice().sort((a,b)=>{const x=areaSp(a.id)||{kind:'shared'},y=areaSp(b.id)||{kind:'shared'};
+  return(RANK[x.kind]-RANK[y.kind])||(x.kind==='group'&&y.kind==='group'?String(x.name).localeCompare(String(y.name))||String(x.key).localeCompare(String(y.key)):0)||(+a.pos||99)-(+b.pos||99)||String(a.name).localeCompare(String(b.name))});
 const area=id=>A().find(a=>a.id===id);
 const col=a=>COL[a&&a.farbe]?a.farbe:'grau';
-const grpOf=a=>String(a.gruppe||a.name||'Weitere');
+/* private Räume bekommen einen eigenen Reiter mit Schloss */
+const priv=a=>{const s=a&&areaSp(a.id);return s&&s.kind!=='shared'?s:null};
+const grpOf=a=>{const s=priv(a);return s?'§'+s.key:String(a.gruppe||a.name||'Weitere')};
+const tabName=n=>{if(n[0]!=='§')return n;const s=SP.get(n.slice(1));return s?s.name:'Geschlossen'};
+const spLabel=s=>s.kind==='shared'?'Gemeinsam (alle Konten)':s.kind==='me'?'Mein Bereich (nur für dich)':`${s.name} (nur Mitglieder)`;
+const visText=s=>!s||s.kind==='shared'?'Sichtbar für alle Konten.':s.kind==='me'?'Nur für dich sichtbar.':`Nur für die Mitglieder sichtbar: ${(s.mem||[]).join(', ')||'–'}.`;
+const LOCK='<svg class="lk" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5.2a3.5 3.5 0 0 1 7 0V7H13v7.5H3V7h1.5zm1.6 0h3.8V5.2a1.9 1.9 0 0 0-3.8 0V7z"/></svg>';
 const groupsOf=()=>{const g=[];sorted().forEach(a=>{if(!g.includes(grpOf(a)))g.push(grpOf(a))});return g};
 const toks=s=>String(s||'').toUpperCase().split(/[\s,;\/+&]+/).filter(Boolean);
-const isMine=t=>{const me=S.me.trim().toUpperCase();if(!me)return true;const k=toks(t.wer);return k.includes(me)||k.includes('ALLE')};
+const isMine=t=>{const sp=areaSp(t.bereich);if(sp&&sp.kind==='me')return true;const me=S.me.trim().toUpperCase();if(!me)return true;const k=toks(t.wer);return k.includes(me)||k.includes('ALLE')};
 /* Baum: jede Aufgabe kann eine übergeordnete Aufgabe (parent) im selben Bereich haben */
 let IDX=new Map(),KM=new Map(),SPAN=new Map();
 const byId=id=>IDX.get(id);
 const par=t=>{const p=t.parent?IDX.get(t.parent):null;return p&&p.id!==t.id&&p.bereich===t.bereich?p:null};
 const pid=t=>{const p0=par(t);if(!p0)return null;let p=p0,n=0;while(p&&n<30){if(p.id===t.id)return null;p=par(p);n++}return n>=30?null:p0.id};
-function index(){IDX=new Map(TK().map(t=>[t.id,t]));KM=new Map();SPAN=new Map();for(const t of TK()){const p=pid(t);if(p){if(!KM.has(p))KM.set(p,[]);KM.get(p).push(t)}}}
+function index(){AS=new Map();for(const s of spaces())for(const a of s.data.bereiche)AS.set(a.id,s);IDX=new Map(TK().map(t=>[t.id,t]));KM=new Map();SPAN=new Map();for(const t of TK()){const p=pid(t);if(p){if(!KM.has(p))KM.set(p,[]);KM.get(p).push(t)}}}
 const kids=id=>KM.get(id)||[];
 const desc=id=>{const out=[],st=[...kids(id)],seen=new Set();while(st.length){const t=st.pop();if(seen.has(t.id))continue;seen.add(t.id);out.push(t);st.push(...kids(t.id))}return out};
 function span(t,d){if(SPAN.has(t.id))return SPAN.get(t.id);let r=null;const e=dn(t.ende);
@@ -472,8 +551,9 @@ const rng=()=>[U(S.sy,8,1),U(S.sy+1,7,31)];
 const win=()=>printing?rng():[U(S.sy-1,8,1),U(S.sy+3,7,31)];
 const inWin=t=>{const sp=span(t);if(!sp)return true;const[w0,w1]=win(),[s,e]=sp;return(s<=w1&&e>=w0)||(t.status!=='erledigt'&&e<w0)};
 const inR=t=>{const sp=span(t);if(!sp)return true;const[r0,r1]=rng(),[s,e]=sp;return(s<=r1&&e>=r0)||(t.status!=='erledigt'&&e<r0&&S.sy===curSY)};
-const inTab=a=>S.tab==='Alle'||grpOf(a)===S.tab;
-const base=(f)=>{const q=S.q.trim().toLowerCase(),fr=f||inR;return TK().filter(t=>{const a=area(t.bereich);return(a?inTab(a):S.tab==='Alle')&&fr(t)&&(!S.mine||isMine(t))&&(!q||[t.titel,t.details,t.wer].join(' ').toLowerCase().includes(q))})};
+/* beim Drucken von „Alle“ bleiben persönliche und geschlossene Bereiche weg */
+const inTab=a=>S.tab==='Alle'?!(printing&&priv(a)):grpOf(a)===S.tab;
+const base=(f)=>{const q=S.q.trim().toLowerCase(),fr=f||inR;return TK().filter(t=>{const a=area(t.bereich);return(a?inTab(a):S.tab==='Alle'&&!printing)&&fr(t)&&(!S.mine||isMine(t))&&(!q||[t.titel,t.details,t.wer].join(' ').toLowerCase().includes(q))})};
 const visible=b=>b.filter(t=>(!S.hide||t.status!=='erledigt'||S.focus==='ok')&&(!S.focus||amp(t)===S.focus));
 /* sichtbare Aufgaben plus ihre übergeordneten Aufgaben, damit der Zusammenhang erhalten bleibt */
 const withAnc=v=>{const ids=new Set(v.map(t=>t.id)),out=[...v];for(const t of v){let p=pid(t)?byId(pid(t)):null,n=0;while(p&&n<30&&!ids.has(p.id)){ids.add(p.id);out.push(p);p=pid(p)?byId(pid(p)):null;n++}}return out};
@@ -489,9 +569,9 @@ const tog=(t,n)=>n?`<button class="tg" type="button" data-tog="${esc(t.id)}" ari
 const progTag=t=>{const p=prog(t);return p?`<span class="pg" title="${p[0]} von ${p[1]} Teilaufgaben erledigt">${p[0]}/${p[1]}</span>`:''};
 
 function renderLive(){
-  const l=$('#live'),bad=/nicht|abgelaufen/.test(saveMsg);
+  const l=$('#live'),st=SES?saveState():'',bad=/nicht|abgelaufen/.test(st);
   l.className='live'+(mode==='ready'?(bad?' bad':' on'):'');
-  l.lastChild.textContent=mode==='ready'&&SES?`${SES.name} · ${ROLE[SES.role]||''} · ${saveMsg||'aktuell'}`:mode==='login'||mode==='recover'?'Nicht angemeldet':mode==='setup'?'Noch nicht eingerichtet':'';
+  l.lastChild.textContent=mode==='ready'&&SES?`${SES.name} · ${ROLE[SES.role]||''} · ${st}`:mode==='login'||mode==='recover'?'Nicht angemeldet':mode==='setup'?'Noch nicht eingerichtet':'';
   $('#b-out').hidden=!SES;
 }
 function render(){
@@ -506,10 +586,10 @@ function render(){
   document.querySelectorAll('#v-zoom [data-z]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.z===S.zoom));
   $('#v-zoom').hidden=S.view!=='gantt';
   const g=['Alle',...groupsOf()];if(!g.includes(S.tab))S.tab='Alle';
-  $('#tabs').innerHTML=g.map(n=>{const a=sorted().find(x=>grpOf(x)===n);return `<button class="tab" role="tab" data-tab="${esc(n)}" aria-selected="${S.tab===n}">${a?`<i class="dot" style="--c:var(--c-${col(a)})"></i>`:''}${esc(n)}</button>`}).join('');
+  $('#tabs').innerHTML=g.map(n=>{const a=sorted().find(x=>grpOf(x)===n);return `<button class="tab" role="tab" data-tab="${esc(n)}" aria-selected="${S.tab===n}">${a?`<i class="dot" style="--c:var(--c-${col(a)})"></i>`:''}${esc(tabName(n))}${n[0]==='§'?LOCK:''}</button>`}).join('');
   const b=base(),open=b.filter(t=>t.status!=='erledigt').length,cnt=k=>b.filter(t=>amp(t)===k).length;
   $('#figs').innerHTML=[['red',cnt('red'),'überfällig oder hängt','--red'],['yel',cnt('yel'),'in 14 Tagen fällig','--yel'],[null,open,'offen insgesamt','--ink'],['ok',b.length-open,'erledigt','--grn']].map(([k,n,l,c])=>k?`<button class="fg" data-f="${k}" aria-pressed="${S.focus===k}" style="--k:var(${c})"><b>${n}</b><span>${l}</span></button>`:`<div class="fg" style="--k:var(${c})"><b>${n}</b><span>${l}</span></div>`).join('');
-  $('#pinfo').textContent=`Stand ${fmt(T,1)} · ${S.tab==='Alle'?'Alle Bereiche':S.tab} · Schuljahr ${S.sy}/${String(S.sy+1).slice(2)}${S.mine&&S.me?' · nur '+S.me:''}`;
+  $('#pinfo').textContent=`Stand ${fmt(T,1)} · ${S.tab==='Alle'?'Alle Bereiche':tabName(S.tab)} · Schuljahr ${S.sy}/${String(S.sy+1).slice(2)}${S.mine&&S.me?' · nur '+S.me:''}`;
   if(!A().length){board.innerHTML='<div class="empty"><p>Noch keine Bereiche.</p><button class="btn pri" id="b-seed" type="button">Startchancen, Schuljahr, Projekte und Steuergruppe anlegen</button></div>';return}
   const v=withAnc(visible(S.view==='gantt'?base(inWin):b));
   S.view==='gantt'?gantt(grouped(v,kStart)):list(grouped(v,kEnd));
@@ -537,7 +617,7 @@ function gantt(gs){
   [...new Set([D(r0).getUTCFullYear(),D(r1).getUTCFullYear()])].forEach(y=>holi(y).forEach(([n,nm])=>{if(n>=r0&&n<=r1)bg+=`<i class="hol" style="left:${x(n)}px;width:${Math.max(2,ppd)}px" title="${nm}"></i>`}));
   if(T>=r0&&T<=r1)bg+=`<i class="now" style="left:${x(T)+ppd/2-1}px"></i>`;
   const rows=gs.map(({a,rows:rs})=>{const c=col(a),shut=S.shut.has(a.id);
-    let h=`<div class="row grp" style="--c:var(--c-${c})"><div class="lab" style="width:${LW}px" data-tog="${esc(a.id)}" role="button" tabindex="0" aria-expanded="${!shut}"><i class="dot"></i><span class="tt">${esc(a.name)}</span><span class="who">${shut?'▸ ':''}${rs.length}</span></div><div class="trk" style="width:${W}px"></div></div>`;
+    let h=`<div class="row grp" style="--c:var(--c-${c})"><div class="lab" style="width:${LW}px" data-tog="${esc(a.id)}" role="button" tabindex="0" aria-expanded="${!shut}"><i class="dot"></i><span class="tt">${esc(a.name)}</span>${priv(a)?`<span class="pv" title="${esc(visText(priv(a)))}">${LOCK}</span>`:''}<span class="who">${shut?'▸ ':''}${rs.length}</span></div><div class="trk" style="width:${W}px"></div></div>`;
     if(shut)return h;
     h+=rs.map(({t,d,n})=>{const am=ampShow(t),sp=span(t),isSum=kids(t.id).length>0;let bar='';
       const pp=d&&pid(t)?byId(pid(t)):null,ps=pp?span(pp):null;
@@ -558,12 +638,15 @@ function gantt(gs){
 }
 
 function list(gs){
-  board.innerHTML=gs.map(({a,rows:rs})=>`<section class="lg" style="--c:var(--c-${col(a)})"><h3><i class="dot"></i>${esc(a.name)} <small>${rs.length}</small></h3>${rs.map(({t,d,n})=>{const am=ampShow(t),sp=span(t),e=sp?sp[1]:null,own=amp(t);
+  board.innerHTML=gs.map(({a,rows:rs})=>`<section class="lg" style="--c:var(--c-${col(a)})"><h3><i class="dot"></i>${esc(a.name)}${priv(a)?`<span class="pv" title="${esc(visText(priv(a)))}">${LOCK}</span>`:''} <small>${rs.length}</small></h3>${rs.map(({t,d,n})=>{const am=ampShow(t),sp=span(t),e=sp?sp[1]:null,own=amp(t);
       const note=t.status==='haengt'?'<em>hängt</em>':own==='red'&&e!=null?`<em>seit ${T-e} ${T-e===1?'Tag':'Tagen'} überfällig</em>`:'';
       return `<div class="li" data-id="${esc(t.id)}" role="button" tabindex="0" style="padding-left:${4+d*26}px">${tog(t,n)}<i class="amp ${am}">${am==='ok'?'✓':''}</i><div class="lt"><b class="${t.status==='erledigt'?'dn':''}">${t.ms?'◆ ':''}${esc(t.titel||'Ohne Titel')} ${progTag(t)}</b><span>${esc(t.wer||'noch niemand')} · ${dlab(t)}</span>${note}</div><button class="sub on" type="button" data-sub="${esc(t.id)}" title="Teilaufgabe hinzufügen" aria-label="Teilaufgabe zu ${esc(t.titel)} hinzufügen">+</button><select class="qs" data-qs="${esc(t.id)}" aria-label="Status"${canEdit()?'':' disabled'}>${Object.entries(ST).map(([k,l])=>`<option value="${k}"${(ST[t.status]?t.status:'offen')===k?' selected':''}>${l}</option>`).join('')}</select></div>`}).join('')||'<p class="meta">Keine Aufgaben in dieser Auswahl.</p>'}${a.id!=='_'?`<button class="addb" type="button" data-add="${esc(a.id)}">+ Aufgabe in ${esc(a.name)}</button>`:''}</section>`).join('')||'<div class="empty">Keine Aufgaben für diese Auswahl.</div>';
 }
 
 /* ---------- Aufgabe bearbeiten ---------- */
+/* Räume in der Reihenfolge der Reiter; Hinweis, wer eine Aufgabe im gewählten Bereich sieht */
+const spList=()=>{const out=[];for(const a of sorted()){const s=areaSp(a.id);if(s&&!out.includes(s))out.push(s)}return out};
+const visT=()=>{const s=areaSp($('#f-bereich').value),el=$('#f-vis');el.innerHTML=(s&&s.kind!=='shared'?LOCK:'')+esc(visText(s));el.classList.toggle('pvt',!!s&&s.kind!=='shared')};
 const msT=()=>{const m=$('#f-ms').checked;$('#w-start').hidden=m;$('#l-ende').textContent=m?'Datum':'Bis wann?'};
 /* mögliche übergeordnete Aufgaben: im gewählten Bereich, ohne die Aufgabe selbst und ihre Teilaufgaben */
 function parOpts(keep){
@@ -578,10 +661,10 @@ function openTask(t,areaId,asNew,parentId){
   editId=asNew?null:(t&&t.id||null);editOld=asNew?null:(t||null);delArm=false;
   const pt=parentId?byId(parentId):null;
   $('#d-h').textContent=editId?'Aufgabe bearbeiten':pt?'Neue Teilaufgabe':asNew?'Kopie anlegen':'Neue Aufgabe';
-  $('#f-bereich').innerHTML=sorted().map(a=>`<option value="${esc(a.id)}">${a.gruppe&&a.gruppe!==a.name?esc(a.gruppe)+': ':''}${esc(a.name)}</option>`).join('');
+  $('#f-bereich').innerHTML=spList().map(sp=>`<optgroup label="${esc(spLabel(sp))}">${sorted().filter(a=>areaSp(a.id)===sp).map(a=>`<option value="${esc(a.id)}">${sp.kind==='shared'&&a.gruppe&&a.gruppe!==a.name?esc(a.gruppe)+': ':''}${esc(a.name)}</option>`).join('')}</optgroup>`).join('');
   const la=area(S.lastArea);
   $('#f-bereich').value=(pt&&pt.bereich)||(t&&t.bereich)||areaId||(la&&inTab(la)?la.id:'')||(sorted().find(inTab)||sorted()[0]||{}).id||'';
-  parOpts(pt?pt.id:(t&&t.parent)||'');
+  parOpts(pt?pt.id:(t&&t.parent)||'');visT();
   $('#f-titel').value=t&&t.titel||'';$('#f-wer').value=t?t.wer||'':(pt&&pt.wer)||S.me||'';
   $('#f-ms').checked=!!(t&&t.ms);$('#f-start').value=t&&dn(t.start)!=null?t.start:'';$('#f-ende').value=t&&dn(t.ende)!=null?t.ende:'';
   dlg.querySelector(`input[name=st][value=${t&&ST[t.status]?t.status:'offen'}]`).checked=true;
@@ -634,7 +717,7 @@ function reveal(id){
     el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
   return msgs}
 $('#d-sub').onclick=()=>{const o=saveForm();if(o){reveal(o.id);openTask(null,o.bereich,false,o.id)}};
-$('#f-bereich').onchange=()=>{parOpts($('#f-par').value);parRange()};
+$('#f-bereich').onchange=()=>{parOpts($('#f-par').value);parRange();visT()};
 /* Zeitraum der übergeordneten Aufgabe zur Orientierung anzeigen */
 function parRange(){
   const p=$('#f-par').value?byId($('#f-par').value):null,box=$('#f-prange');
@@ -651,7 +734,7 @@ $('#f-ptake').onclick=()=>{const sp=parRange();if(!sp)return;if(!$('#f-ms').chec
 $('#d-del').onclick=()=>{if(!editId)return;const ds=desc(editId);
   if(!delArm){delArm=true;$('#d-del').textContent=ds.length?`Wirklich löschen? Auch ${ds.length} Teilaufgabe${ds.length>1?'n':''}`:'Wirklich löschen?';return}
   const olds=[{...editOld},...ds.map(d=>({...d}))],ids=new Set(olds.map(o=>o.id)),st=stamp();
-  data.aufgaben=data.aufgaben.filter(t=>!ids.has(t.id));ids.forEach(id=>{data.geloescht[id]=st});render();queueSave();closeT();
+  for(const sp of spaces()){const hit=sp.data.aufgaben.filter(t=>ids.has(t.id));if(!hit.length)continue;sp.data.aufgaben=sp.data.aufgaben.filter(t=>!ids.has(t.id));hit.forEach(t=>{sp.data.geloescht[t.id]=st});queueSave(sp)}render();closeT();
   toast(olds.length>1?`Aufgabe und ${olds.length-1} Teilaufgabe${olds.length>2?'n':''} gelöscht`:'Aufgabe gelöscht',()=>olds.forEach(o=>putItem('aufgaben',o)))};
 $('#d-copy').onclick=()=>openTask({...editOld,titel:(editOld&&editOld.titel||'')+' (Kopie)',status:'offen'},null,true);
 $('#d-cancel').onclick=closeT;
@@ -660,7 +743,7 @@ ov.addEventListener('click',e=>{if(e.target===ov)closeT()});
 ov2.addEventListener('click',e=>{if(e.target===ov2)ov2.classList.remove('open')});
 $('#ov4').addEventListener('click',e=>{if(e.target.id==='ov4')e.target.classList.remove('open')});
 $('#a-close').onclick=()=>ov2.classList.remove('open');
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeT();ov2.classList.remove('open');ov4.classList.remove('open');if(ov3.classList.contains('open')){ov3.classList.remove('open');ADM.out='';ADM.arm='';ADM.vers=null}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeT();ov2.classList.remove('open');ov4.classList.remove('open');ov5.classList.remove('open');if(ov3.classList.contains('open')){ov3.classList.remove('open');ADM.out='';ADM.arm='';ADM.vers=null}}});
 
 /* ---------- Anmelde- und Einrichtungsseiten ---------- */
 let CODE='';
@@ -706,31 +789,46 @@ async function doSetup(){
     if(await getFile(f.app,VPATH,f.tad))throw new Error('Es gibt schon eine Zugangsdatei. Bitte Seite neu laden und anmelden.');
     if(await getFile(f.data,DPATH,f.trw))throw new Error(`Im Daten-Repository liegt schon „${DPATH}“. Ohne passende Zugangsdatei lässt sie sich nicht öffnen. Lösche sie dort oder nimm ein leeres Repository.`);
     const P={keys:[await expAes(await newAes())],tok:{rw:f.trw,ro:f.tro,ad:f.tad},ak:await expAes(await newAes())},id=await userId(f.name);CODE=genCode();
-    const vault={app:'Schulplaner-Zugang',v:1,cfg:CFG,users:[await makeEntry(id,f.pw,payFor(f.name,'admin',P)),await makeEntry('notfall',normCode(CODE),payFor('Notfallcode','admin',P))],
-      roster:await enc(await impAes(P.ak),te.encode(JSON.stringify([{id,name:f.name,role:'admin',since:stamp()}]))),ts:stamp()};
+    const R=[{id,name:f.name,role:'admin',since:stamp(),pk:await newPk()}],G=[];
+    const vault={app:'Schulplaner-Zugang',v:1,cfg:CFG,users:[await makeEntry(id,f.pw,payFor(R[0],P,G,R)),await makeEntry('notfall',normCode(CODE),payFor(NOTF,P,G,R))],
+      roster:await encRoster(P.ak,R),groups:await encGroups(P.ak,G),ts:stamp()};
     await putFile(f.app,VPATH,f.tad,JSON.stringify(vault,null,1),null,'Planer eingerichtet');V=vault;
     const o=await openEntry(vault.users[0],f.pw);await setSession(id,o.priv,o.payload);
-    data=fresh();dsha=null;mode='ready';await write();mode='code';render();
+    for(const sp of SP.values())sp.data=freshFor(sp);mode='ready';await writeSpace(SH());mode='code';render();
   }catch(e){err(e.message||'Das hat nicht geklappt.');bt.disabled=false;bt.textContent='Einrichten'}
 }
 
 /* ---------- Benutzer & Zugang (nur Admin) ---------- */
-const ov3=$('#ov3'),adm=$('#adm');let ADM={R:[],out:'',vers:null,arm:''};
+const ov3=$('#ov3'),adm=$('#adm');let ADM={R:[],G:[],out:'',vers:null,arm:''};
 const P0=()=>SES.payload;
 async function readRoster(v,ak){return JSON.parse(td.decode(await dec(await impAes(ak||P0().ak),v.roster)))}
 async function encRoster(ak,list){return enc(await impAes(ak),te.encode(JSON.stringify(list)))}
+/* geschlossene Bereiche: Name, Datei, Schlüssel und Mitglieder; liegt verschlüsselt in der Zugangsdatei, nur für Admins lesbar */
+async function readGroups(v,ak){return v.groups?JSON.parse(td.decode(await dec(await impAes(ak||P0().ak),v.groups))):[]}
+async function encGroups(ak,list){return enc(await impAes(ak),te.encode(JSON.stringify(list)))}
 async function vaultOp(fn,tk){const t=tk||P0().tok.ad;if(!t)throw new Error('Für diese Aktion fehlt der Admin-Token.');
   for(let i=0;i<3;i++){const f=await getFile(CFG.app,VPATH,t);if(!f)throw new Error('Die Zugangsdatei wurde nicht gefunden.');const v=JSON.parse(f.text),res=await fn(v);v.ts=stamp();
     try{await putFile(CFG.app,VPATH,t,JSON.stringify(v,null,1),f.sha,'Zugang aktualisiert');V=v;CFG=v.cfg;return res}catch(e){if(!e.conflict)throw e}}
   throw new Error('Die Zugangsdatei wurde gleichzeitig geändert. Bitte noch einmal versuchen.')}
-async function reboxAll(v,P,R){for(const e of v.users){const r=e.id==='notfall'?{name:'Notfallcode',role:'admin'}:R.find(x=>x.id===e.id);if(r)e.box=await box(e.pub,payFor(r.name,r.role,P))}}
-async function ownRefresh(){const e=V.users.find(x=>x.id===SES.id);if(e)await setSession(SES.id,SES.priv,await unbox(SES.priv,e.box))}
+async function reboxAll(v,P,R,G){for(const e of v.users){const r=e.id==='notfall'?NOTF:R.find(x=>x.id===e.id);if(r)e.box=await box(e.pub,payFor(r,P,G,R))}}
+async function ownRefresh(){const e=V.users.find(x=>x.id===SES.id);if(e)await applyPayload(await unbox(SES.priv,e.box))}
+const newKeyFirst=async g=>{g.keys=[await expAes(await newAes()),g.keys[0]]};
+/* nach dem Entfernen eines Mitglieds: Datei des geschlossenen Bereichs mit dem neuen Schlüssel neu verschlüsseln */
+async function reencGroup(g){const sp={kind:'group',file:g.file,keys:await keyMap(g.keys),cur:await kidOf(g.keys[0])},path=fpath(sp);
+  for(let i=0;i<4;i++){const f=await getFile(CFG.data,path,tokR());if(!f)return;const d=await decSpace(sp,f.text);
+    try{await putFile(CFG.data,path,tokW(),await encSpace(sp,d),f.sha,'Planer aktualisiert');return}catch(e){if(!e.conflict)throw e}}}
+async function delFile(path){const f=await getFile(CFG.data,path,tokR());if(!f)return;const r=await api('DELETE',cpath(CFG.data,path),tokW(),{message:'Planer aktualisiert',sha:f.sha});if(!r.ok&&r.status!==404)throw await apiErr(r)}
+/* bestehende Konten einmalig auf persönliche und geschlossene Bereiche umstellen (läuft beim Admin im Hintergrund) */
+async function upgradeVault(){try{const t=P0().tok.ad;if(!t)return;const f=await getFile(CFG.app,VPATH,t);if(!f)return;const v0=JSON.parse(f.text),R0=await readRoster(v0);
+    if(v0.groups&&R0.every(r=>r.pk))return;
+    await vaultOp(async v=>{const R=await readRoster(v),G=await readGroups(v);for(const r of R)if(!r.pk)r.pk=await newPk();v.roster=await encRoster(P0().ak,R);v.groups=await encGroups(P0().ak,G);await reboxAll(v,P0(),R,G)});
+    await ownRefresh()}catch(e){}}
 async function openAdmin(rec){if(!isAdmin())return;ov3.classList.add('open');adm.innerHTML='<p class="meta">Lade Konten …</p>';ADM.rec=!!rec;
   ADM.warn='';
   try{let v=null;try{const f=await getFile(CFG.app,VPATH,P0().tok.ad);v=f&&JSON.parse(f.text)}catch(x){if(x.status!==401&&x.status!==403&&x.status!==404)throw x;ADM.warn='Mit dem gespeicherten Admin-Token kommt der Planer nicht mehr an GitHub heran, vermutlich ist er abgelaufen. Lege auf GitHub neue Tokens an und trage sie unten bei „Zugangsschlüssel“ ein.';v=await loadVault()}
-    if(!v)throw new Error('Die Zugangsdatei wurde nicht gefunden.');V=v;CFG=V.cfg;ADM.R=await readRoster(V);renderAdmin()}catch(e){adm.innerHTML=`<h2>Benutzer &amp; Zugang</h2><p class="err">${esc(e.message)}</p><div class="acts"><span class="sp"></span><button class="btn pri" type="button" data-act="close">Schließen</button></div>`}}
+    if(!v)throw new Error('Die Zugangsdatei wurde nicht gefunden.');V=v;CFG=V.cfg;ADM.R=await readRoster(V);ADM.G=await readGroups(V);renderAdmin()}catch(e){adm.innerHTML=`<h2>Benutzer &amp; Zugang</h2><p class="err">${esc(e.message)}</p><div class="acts"><span class="sp"></span><button class="btn pri" type="button" data-act="close">Schließen</button></div>`}}
 function renderAdmin(){
-  const R=ADM.R,opt=r=>Object.entries(ROLE).map(([k,l])=>`<option value="${k}"${k===r?' selected':''}>${l}</option>`).join('');
+  const R=ADM.R,G=ADM.G,opt=r=>Object.entries(ROLE).map(([k,l])=>`<option value="${k}"${k===r?' selected':''}>${l}</option>`).join('');
   const until=CFG.until?`Die Tokens laufen am ${fmt(dn(CFG.until),1)} ab.`:'Kein Ablaufdatum hinterlegt.';
   adm.innerHTML=`<h2>Benutzer &amp; Zugang</h2>
   ${ADM.warn?`<p class="bn">${esc(ADM.warn)}</p>`:''}
@@ -738,79 +836,139 @@ function renderAdmin(){
   ${ADM.out?`<div class="pr out">${ADM.out}</div>`:''}
   <h3>Konten</h3><div class="ul">${R.map(u=>`<div class="ur" data-u="${esc(u.id)}"><b>${esc(u.name)}${u.id===SES.id?' <span class="tag">du</span>':''}</b><select class="urole" aria-label="Rolle von ${esc(u.name)}">${opt(u.role)}</select><button class="btn sm" type="button" data-act="pw">Neues Passwort</button><button class="btn sm del" type="button" data-act="del">${ADM.arm==='del:'+u.id?'Wirklich löschen?':'Löschen'}</button></div>`).join('')}</div>
   <h3>Neues Konto</h3><form id="a-new" class="nrow"><input id="a-name" placeholder="Name (Kürzel)" maxlength="30" aria-label="Name"><select id="a-role" aria-label="Rolle">${opt('editor')}</select><input id="a-pw" placeholder="Start-Passwort" aria-label="Start-Passwort" autocomplete="off"><button class="btn sm" type="button" data-act="gen">Vorschlag</button><button class="btn pri sm">Anlegen</button></form>
-  <p class="meta">Gib Name und Passwort persönlich weiter. Neue Konten funktionieren nach etwa einer Minute.</p>
+  <p class="meta">Gib Name und Passwort persönlich weiter. Neue Konten funktionieren nach etwa einer Minute. Jedes Konto mit „Bearbeiten“ oder „Admin“ hat einen eigenen Reiter „Mein Bereich“, den nur es selbst sieht.</p>
+  <h3>Geschlossene Bereiche</h3><p class="meta">Einen geschlossenen Bereich sehen nur die angehakten Konten, zum Beispiel der Personalrat. Ihr Admins legt die Mitglieder fest; den Inhalt zeigt euch der Planer nur, wenn ihr selbst Mitglied seid. Konten mit „Nur lesen“ können dort nur lesen.</p>
+  ${G.length?G.map(g=>`<div class="gr" data-g="${esc(g.id)}"><div class="grh">${LOCK}<input class="gname" value="${esc(g.name)}" aria-label="Name des geschlossenen Bereichs" maxlength="40"><button class="btn sm del" type="button" data-act="gdel">${ADM.arm==='gdel:'+g.id?'Wirklich löschen? Alle Aufgaben darin sind dann weg.':'Löschen'}</button></div>
+    <div class="gm" role="group" aria-label="Mitglieder">${R.map(u=>`<label class="gmc"><input type="checkbox" class="gmem" value="${esc(u.id)}"${g.members.includes(u.id)?' checked':''}> ${esc(u.name)}</label>`).join('')}</div></div>`).join(''):'<p class="meta">Noch keine.</p>'}
+  <form id="a-grp" class="nrow2"><input id="g-name" placeholder="Name, z. B. Personalrat" maxlength="40" aria-label="Name des neuen geschlossenen Bereichs"><button class="btn sm">Anlegen</button></form>
   <h3>Zugangsschlüssel (Tokens)</h3><p class="meta">${until} Leere Felder bleiben unverändert.</p>
   <form id="a-tok" class="frm"><div class="two"><input id="t-rw" type="password" placeholder="neuer Team-Token" aria-label="neuer Team-Token"><input id="t-ro" type="password" placeholder="neuer Lese-Token" aria-label="neuer Lese-Token"></div><div class="two"><input id="t-ad" type="password" placeholder="neuer Admin-Token" aria-label="neuer Admin-Token"><input id="t-until" type="date" aria-label="gültig bis" value="${esc(CFG.until||'')}"></div><div class="acts"><button class="btn sm">Tokens ersetzen</button></div></form>
   <h3>Sicherheit</h3><p class="meta">Nach dem Löschen eines Kontos: Daten-Schlüssel erneuern und auf GitHub die Tokens austauschen.</p>
   <div class="acts"><button class="btn sm" type="button" data-act="rekey">${ADM.arm==='rekey'?'Wirklich erneuern?':'Daten-Schlüssel erneuern'}</button><button class="btn sm" type="button" data-act="code">Neuen Notfallcode erstellen</button></div>
-  <h3>Frühere Stände</h3>${ADM.vers?(ADM.vers.length?`<div class="vl">${ADM.vers.map(c=>`<div class="vr"><span>${esc(c.when)}</span><button class="btn sm" type="button" data-act="restore" data-sha="${esc(c.sha)}">${ADM.arm==='res:'+c.sha?'Wirklich zurückholen?':'Zurückholen'}</button></div>`).join('')}</div>`:'<p class="meta">Keine früheren Stände gefunden.</p>'):'<div class="acts"><button class="btn sm" type="button" data-act="vers">Liste laden</button></div>'}
+  <h3>Frühere Stände des gemeinsamen Plans</h3>${ADM.vers?(ADM.vers.length?`<div class="vl">${ADM.vers.map(c=>`<div class="vr"><span>${esc(c.when)}</span><button class="btn sm" type="button" data-act="restore" data-sha="${esc(c.sha)}">${ADM.arm==='res:'+c.sha?'Wirklich zurückholen?':'Zurückholen'}</button></div>`).join('')}</div>`:'<p class="meta">Keine früheren Stände gefunden.</p>'):'<div class="acts"><button class="btn sm" type="button" data-act="vers">Liste laden</button></div>'}
   <p class="err" id="a-err" role="alert"></p>
   <div class="acts"><span class="sp"></span><button class="btn pri" type="button" data-act="close">Fertig</button></div>`;
 }
-async function admRun(fn,okMsg){const e=$('#a-err');if(e)e.textContent='';adm.classList.add('busy');try{const m=await fn();if(okMsg||m)toast(m||okMsg);ADM.R=await readRoster(V);renderAdmin()}catch(x){renderAdmin();$('#a-err').textContent=x.message||'Das hat nicht geklappt.'}adm.classList.remove('busy')}
+async function admRun(fn,okMsg){const e=$('#a-err');if(e)e.textContent='';adm.classList.add('busy');try{const m=await fn();if(okMsg||m)toast(m||okMsg);ADM.R=await readRoster(V);ADM.G=await readGroups(V);renderAdmin()}catch(x){renderAdmin();$('#a-err').textContent=x.message||'Das hat nicht geklappt.'}adm.classList.remove('busy')}
 const admins=()=>ADM.R.filter(u=>u.role==='admin').length;
-adm.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,row=b.closest('[data-u]'),uid=row&&row.dataset.u,u=ADM.R.find(x=>x.id===uid);
+adm.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,row=b.closest('[data-u]'),uid=row&&row.dataset.u,u=ADM.R.find(x=>x.id===uid),gr=b.closest('[data-g]'),gid=gr&&gr.dataset.g;
   if(act==='close'){ov3.classList.remove('open');ADM.out='';ADM.arm='';ADM.vers=null;return}
   if(act==='gen'){$('#a-pw').value=genPw();return}
-  if(act==='pw'&&u){const pw=genPw();return admRun(async()=>{await vaultOp(async v=>{const i=v.users.findIndex(x=>x.id===uid);if(i<0)throw new Error('Konto nicht gefunden.');v.users[i]=await makeEntry(uid,pw,payFor(u.name,u.role,P0()))});
+  if(act==='pw'&&u){const pw=genPw();return admRun(async()=>{await vaultOp(async v=>{const i=v.users.findIndex(x=>x.id===uid),R=await readRoster(v),G=await readGroups(v),r=R.find(x=>x.id===uid);if(i<0||!r)throw new Error('Konto nicht gefunden.');v.users[i]=await makeEntry(uid,pw,payFor(r,P0(),G,R))});
     if(uid===SES.id){const o=await openEntry(V.users.find(x=>x.id===uid),pw);await setSession(uid,o.priv,o.payload);if(await idb('get','ses'))await remember(uid,o.raw);ADM.rec=false}
-    ADM.out=`Neues Passwort für <b>${esc(u.name)}</b>: <span class="code sm">${esc(pw)}</span><br>Persönlich weitergeben. Es gilt nach etwa einer Minute.`})}
+    ADM.out=`Neues Passwort für <b>${esc(u.name)}</b>: <span class="code sm">${esc(pw)}</span><br>Persönlich weitergeben. Es gilt nach etwa einer Minute. „Mein Bereich“ und die geschlossenen Bereiche bleiben erhalten.`})}
   if(act==='del'&&u){if(uid===SES.id){$('#a-err').textContent='Dein eigenes Konto kannst du nicht löschen.';return}
     if(u.role==='admin'&&admins()<2){$('#a-err').textContent='Es muss mindestens ein Admin bleiben.';return}
     if(ADM.arm!=='del:'+uid){ADM.arm='del:'+uid;return renderAdmin()}ADM.arm='';
-    return admRun(async()=>{await vaultOp(async v=>{v.users=v.users.filter(x=>x.id!==uid);const R=await readRoster(v);v.roster=await encRoster(P0().ak,R.filter(x=>x.id!==uid))});
-      ADM.out=`<b>${esc(u.name)}</b> wurde gelöscht. Für volle Sicherheit jetzt „Daten-Schlüssel erneuern“ und auf GitHub neue Tokens anlegen.`})}
+    return admRun(async()=>{let rot=[],pf=null;
+      await vaultOp(async v=>{v.users=v.users.filter(x=>x.id!==uid);const R=await readRoster(v),G=await readGroups(v),r=R.find(x=>x.id===uid),R2=R.filter(x=>x.id!==uid);pf=r&&r.pk?r.pk.f:null;rot=[];
+        for(const g of G)if(g.members.includes(uid)){g.members=g.members.filter(x=>x!==uid);await newKeyFirst(g);rot.push(g)}
+        v.roster=await encRoster(P0().ak,R2);v.groups=await encGroups(P0().ak,G);if(rot.length)await reboxAll(v,P0(),R2,G)});
+      for(const g of rot)await reencGroup(g);if(pf)await delFile('privat/'+pf+'.json');if(rot.length)await ownRefresh();
+      ADM.out=`<b>${esc(u.name)}</b> wurde gelöscht, ebenso „Mein Bereich“ dieses Kontos. Für volle Sicherheit jetzt „Daten-Schlüssel erneuern“ und auf GitHub neue Tokens anlegen.`})}
+  if(act==='gdel'&&gid){const g=ADM.G.find(x=>x.id===gid);if(!g)return;if(ADM.arm!=='gdel:'+gid){ADM.arm='gdel:'+gid;return renderAdmin()}ADM.arm='';
+    return admRun(async()=>{await vaultOp(async v=>{const R=await readRoster(v),G=(await readGroups(v)).filter(x=>x.id!==gid);v.groups=await encGroups(P0().ak,G);await reboxAll(v,P0(),R,G)});
+      await delFile('gruppen/'+g.file+'.json');await ownRefresh();ADM.out=`Der geschlossene Bereich <b>${esc(g.name)}</b> wurde gelöscht.`})}
   if(act==='rekey'){if(ADM.arm!=='rekey'){ADM.arm='rekey';return renderAdmin()}ADM.arm='';
     return admRun(async()=>{const P=P0(),P2={...P,keys:[await expAes(await newAes()),P.keys[0]],ak:await expAes(await newAes())};
-      await vaultOp(async v=>{const R=await readRoster(v,P.ak);await reboxAll(v,P2,R);v.roster=await encRoster(P2.ak,R)});await ownRefresh();await write();
+      await vaultOp(async v=>{const R=await readRoster(v,P.ak),G=await readGroups(v,P.ak);await reboxAll(v,P2,R,G);v.roster=await encRoster(P2.ak,R);v.groups=await encGroups(P2.ak,G)});await ownRefresh();await writeSpace(SH());
       ADM.out='Neuer Daten-Schlüssel ist aktiv. Andere Geräte übernehmen ihn automatisch.'})}
-  if(act==='code'){const code=genCode();return admRun(async()=>{await vaultOp(async v=>{const ent=await makeEntry('notfall',normCode(code),payFor('Notfallcode','admin',P0())),i=v.users.findIndex(x=>x.id==='notfall');i<0?v.users.push(ent):v.users[i]=ent});
+  if(act==='code'){const code=genCode();return admRun(async()=>{await vaultOp(async v=>{const R=await readRoster(v),G=await readGroups(v),ent=await makeEntry('notfall',normCode(code),payFor(NOTF,P0(),G,R)),i=v.users.findIndex(x=>x.id==='notfall');i<0?v.users.push(ent):v.users[i]=ent});
     ADM.out=`Dein neuer Notfallcode: <span class="code sm">${esc(code)}</span><br>Jetzt ausdrucken oder sicher notieren. Der alte Code gilt nicht mehr.`})}
   if(act==='vers')return admRun(async()=>{const r=await api('GET',`/repos/${encodeURIComponent(CFG.owner)}/${encodeURIComponent(CFG.data)}/commits?path=${DPATH}&per_page=30`,tokR());if(!r.ok)throw await apiErr(r);
     ADM.vers=(await r.json()).map(c=>{const d=new Date(c.commit.committer?c.commit.committer.date:c.commit.author.date);return{sha:c.sha,when:`${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()}, ${p2(d.getHours())}:${p2(d.getMinutes())} Uhr`}})});
   if(act==='restore'){const sha=b.dataset.sha;if(ADM.arm!=='res:'+sha){ADM.arm='res:'+sha;return renderAdmin()}ADM.arm='';
-    return admRun(async()=>{const f=await getFile(CFG.data,DPATH,tokR(),sha);if(!f)throw new Error('Dieser Stand wurde nicht gefunden.');const old=await decData(f.text);
-      const prev=data;data=authoritative(old);render();queueSave();ADM.out='Der frühere Stand ist wiederhergestellt.';toast('Früherer Stand wiederhergestellt',()=>{data=authoritative(prev);render();queueSave()})})}
+    return admRun(async()=>{const sh=SH(),f=await getFile(CFG.data,DPATH,tokR(),sha);if(!f)throw new Error('Dieser Stand wurde nicht gefunden.');const old=await decSpace(sh,f.text);
+      const prev=sh.data;sh.data=authoritative(old,prev);render();queueSave(sh);ADM.out='Der frühere Stand ist wiederhergestellt.';toast('Früherer Stand wiederhergestellt',()=>{sh.data=authoritative(prev,sh.data);render();queueSave(sh)})})}
 });
-adm.addEventListener('change',e=>{const s=e.target.closest('.urole');if(!s)return;const uid=s.closest('[data-u]').dataset.u,u=ADM.R.find(x=>x.id===uid),role=s.value;
+adm.addEventListener('change',e=>{
+  const gm=e.target.closest('.gmem');
+  if(gm){const gid=gm.closest('[data-g]').dataset.g,uid=gm.value,on=gm.checked,u=ADM.R.find(x=>x.id===uid);
+    return admRun(async()=>{let rot=null;await vaultOp(async v=>{const R=await readRoster(v),G=await readGroups(v),g=G.find(x=>x.id===gid);if(!g)throw new Error('Diesen geschlossenen Bereich gibt es nicht mehr.');rot=null;
+        if(on){if(!g.members.includes(uid))g.members.push(uid)}else{g.members=g.members.filter(x=>x!==uid);await newKeyFirst(g);rot=g}
+        v.groups=await encGroups(P0().ak,G);await reboxAll(v,P0(),R,G)});
+      if(rot)await reencGroup(rot);await ownRefresh();
+      ADM.out=on?`<b>${esc(u?u.name:'')}</b> ist jetzt Mitglied. Das gilt auf den Geräten nach wenigen Minuten.`:`<b>${esc(u?u.name:'')}</b> ist kein Mitglied mehr. Der Bereich hat dafür einen neuen Schlüssel bekommen.`})}
+  const gn=e.target.closest('.gname');
+  if(gn){const gid=gn.closest('[data-g]').dataset.g,name=gn.value.trim();if(!name)return renderAdmin();
+    return admRun(async()=>{await vaultOp(async v=>{const R=await readRoster(v),G=await readGroups(v),g=G.find(x=>x.id===gid);if(!g)throw new Error('Diesen geschlossenen Bereich gibt es nicht mehr.');g.name=name;v.groups=await encGroups(P0().ak,G);await reboxAll(v,P0(),R,G)});await ownRefresh()},'Umbenannt')}
+  const s=e.target.closest('.urole');if(!s)return;const uid=s.closest('[data-u]').dataset.u,u=ADM.R.find(x=>x.id===uid),role=s.value;
   if(u.role==='admin'&&role!=='admin'&&admins()<2){s.value='admin';$('#a-err').textContent='Es muss mindestens ein Admin bleiben.';return}
-  admRun(async()=>{await vaultOp(async v=>{const R=await readRoster(v),x=R.find(y=>y.id===uid),en=v.users.find(y=>y.id===uid);x.role=role;en.box=await box(en.pub,payFor(x.name,role,P0()));v.roster=await encRoster(P0().ak,R)});
-    if(uid===SES.id){await ownRefresh();render()}ADM.out=`<b>${esc(u.name)}</b> hat jetzt die Rolle „${ROLE[role]}“. Das gilt auf den Geräten nach wenigen Minuten.`})});
+  admRun(async()=>{await vaultOp(async v=>{const R=await readRoster(v),G=await readGroups(v),x=R.find(y=>y.id===uid),en=v.users.find(y=>y.id===uid);x.role=role;if(!x.pk)x.pk=await newPk();en.box=await box(en.pub,payFor(x,P0(),G,R));v.roster=await encRoster(P0().ak,R)});
+    if(uid===SES.id)await ownRefresh();ADM.out=`<b>${esc(u.name)}</b> hat jetzt die Rolle „${ROLE[role]}“. Das gilt auf den Geräten nach wenigen Minuten.`})});
 adm.addEventListener('submit',e=>{e.preventDefault();
   if(e.target.id==='a-new'){const name=$('#a-name').value.trim(),role=$('#a-role').value,pw=$('#a-pw').value;
     if(!name){$('#a-err').textContent='Bitte einen Namen eintragen.';return}if(pw.length<10){$('#a-err').textContent='Das Start-Passwort braucht mindestens 10 Zeichen. „Vorschlag“ erzeugt eins.';return}
-    return admRun(async()=>{const id=await userId(name);await vaultOp(async v=>{const R=await readRoster(v);if(R.some(x=>x.id===id)||v.users.some(x=>x.id===id))throw new Error('Diesen Namen gibt es schon.');
-      v.users.push(await makeEntry(id,pw,payFor(name,role,P0())));R.push({id,name,role,since:stamp()});v.roster=await encRoster(P0().ak,R)});
+    return admRun(async()=>{const id=await userId(name);await vaultOp(async v=>{const R=await readRoster(v),G=await readGroups(v);if(R.some(x=>x.id===id)||v.users.some(x=>x.id===id))throw new Error('Diesen Namen gibt es schon.');
+      const r={id,name,role,since:stamp(),pk:await newPk()};R.push(r);v.users.push(await makeEntry(id,pw,payFor(r,P0(),G,R)));v.roster=await encRoster(P0().ak,R)});
       ADM.out=`Konto <b>${esc(name)}</b> (${ROLE[role]}) angelegt. Passwort: <span class="code sm">${esc(pw)}</span><br>Persönlich weitergeben. Das Konto funktioniert nach etwa einer Minute.`})}
+  if(e.target.id==='a-grp'){const name=$('#g-name').value.trim();if(!name){$('#a-err').textContent='Bitte einen Namen eintragen, z. B. Personalrat.';return}
+    return admRun(async()=>{await vaultOp(async v=>{const R=await readRoster(v),G=await readGroups(v);G.push({id:rid(),name,file:rid(),keys:[await expAes(await newAes())],members:[SES.id].filter(id=>R.some(r=>r.id===id))});v.groups=await encGroups(P0().ak,G);await reboxAll(v,P0(),R,G)});
+      await ownRefresh();ADM.out=`Der geschlossene Bereich <b>${esc(name)}</b> ist angelegt. Hake jetzt die Mitglieder an.`})}
   if(e.target.id==='a-tok'){const nv=id=>$('#'+id).value.trim(),P=P0(),tok={rw:nv('t-rw')||P.tok.rw,ro:nv('t-ro')||P.tok.ro,ad:nv('t-ad')||P.tok.ad},until=$('#t-until').value;
     return admRun(async()=>{const chk=async(repo,t,w)=>{const r=await api('GET',`/repos/${encodeURIComponent(CFG.owner)}/${encodeURIComponent(repo)}`,t);if(!r.ok)throw await apiErr(r,w)};
       if(nv('t-rw'))await chk(CFG.data,tok.rw,'Team-Token');if(nv('t-ro'))await chk(CFG.data,tok.ro,'Lese-Token');if(nv('t-ad')){await chk(CFG.app,tok.ad,'Admin-Token');await chk(CFG.data,tok.ad,'Admin-Token')}
-      const P2={...P,tok};await vaultOp(async v=>{v.cfg.until=until;const R=await readRoster(v);await reboxAll(v,P2,R)},nv('t-ad')||undefined);
+      const P2={...P,tok};await vaultOp(async v=>{v.cfg.until=until;const R=await readRoster(v),G=await readGroups(v);await reboxAll(v,P2,R,G)},nv('t-ad')||undefined);
       await ownRefresh();ADM.out='Die Tokens sind ersetzt. Lösche die alten Tokens jetzt auf GitHub.'})}
 });
 
-/* ---------- Sicherung ---------- */
-function download(){if(!data)return;const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'}),a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download=`Schulplaner-Sicherung ${iso(today())}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
-  toast('Sicherung heruntergeladen. Bitte sicher aufbewahren, sie ist unverschlüsselt.')}
-let IMP=null;const ov4=$('#ov4');
-$('#f-imp').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
-  try{IMP=norm(JSON.parse(await f.text()))}catch(x){IMP=null;return toast('Das ist keine Sicherung des Planers.')}
-  $('#imp-info').textContent=`„${f.name}“ enthält ${IMP.aufgaben.length} Aufgaben in ${IMP.bereiche.length} Bereichen${IMP.gespeichert?`, Stand ${fmt(dn(String(IMP.gespeichert).slice(0,10)),1)}`:''}.`;
-  $('#imp-rep').hidden=!isAdmin();$('#imp-rep').textContent='Aktuellen Stand ersetzen';ov4.classList.add('open')};
-$('#imp-merge').onclick=()=>{if(!IMP||!canEdit())return;const nb=TK().length;data=merge(data,IMP);render();queueSave();ov4.classList.remove('open');toast(`Zusammengeführt: jetzt ${TK().length} Aufgaben (vorher ${nb}).`)};
-$('#imp-rep').onclick=()=>{if(!IMP||!isAdmin())return;const b=$('#imp-rep');if(b.textContent!=='Wirklich ersetzen?'){b.textContent='Wirklich ersetzen?';return}
-  const prev=data;data=authoritative(IMP);render();queueSave();ov4.classList.remove('open');toast('Stand aus der Sicherung übernommen.',()=>{data=authoritative(prev);render();queueSave()})};
-$('#imp-x').onclick=()=>ov4.classList.remove('open');
+/* ---------- Sicherung: verschlüsselt mit einem eigenen Sicherungs-Passwort ----------
+   Datei: {app:'Schulplaner-Sicherung',v:2,iter,salt,iv,ct}; Inhalt nach dem Entschlüsseln:
+   {app:'Schulplaner-Sicherung-Inhalt',v:2,erstellt,von,uid,raeume:[{art:'shared'|'me'|'group',id,name,daten}]} */
+const ov5=$('#ov5');
+async function makeBackup(pw){const bk={app:'Schulplaner-Sicherung-Inhalt',v:2,erstellt:stamp(),von:SES.name,uid:SES.id,raeume:spaces().map(sp=>({art:sp.kind,id:sp.kind==='group'?sp.gid:sp.kind,name:sp.name,daten:sp.data}))};
+  const salt=rnd(16),k=await kek(pw,salt,ITER),e=await enc(k,te.encode(JSON.stringify(bk)));
+  return JSON.stringify({app:'Schulplaner-Sicherung',v:2,verfahren:'PBKDF2-SHA256 mit 600000 Durchläufen, AES-256-GCM',iter:ITER,salt:b64(salt),iv:e.iv,ct:e.ct})}
+async function openBackup(j,pw){const k=await kek(pw,ub64(j.salt),j.iter||ITER),bk=JSON.parse(td.decode(await dec(k,j)));if(!bk||!Array.isArray(bk.raeume))throw new Error('fremd');return bk}
+function download(){if(!SES||mode!=='ready')return;const n=spaces().filter(s=>s.kind!=='shared').map(s=>s.kind==='me'?'deinen persönlichen Bereich':`„${s.name}“`);
+  const all=['den gemeinsamen Plan',...n];$('#dl-info').textContent=`Die Sicherung enthält ${all.length>1?all.slice(0,-1).join(', ')+' und '+all[all.length-1]:all[0]}. Sie wird mit einem Sicherungs-Passwort verschlüsselt.`;
+  $('#dl-pw').value=$('#dl-pw2').value='';$('#dl-err').textContent='';ov5.classList.add('open');setTimeout(()=>$('#dl-pw').focus(),40)}
+$('#dl-f').addEventListener('submit',async e=>{e.preventDefault();const pw=$('#dl-pw').value,er=$('#dl-err'),bt=$('#dl-go');er.textContent='';
+  if(pw.length<10){er.textContent='Das Sicherungs-Passwort braucht mindestens 10 Zeichen.';return}if(pw!==$('#dl-pw2').value){er.textContent='Die beiden Passwörter sind nicht gleich.';return}
+  bt.disabled=true;bt.textContent='Verschlüssle …';
+  try{const blob=new Blob([await makeBackup(pw)],{type:'application/json'}),a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=`Schulplaner-Sicherung ${iso(today())}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+    ov5.classList.remove('open');toast('Verschlüsselte Sicherung heruntergeladen.')}
+  catch(x){er.textContent='Die Sicherung ließ sich nicht erstellen.'}
+  bt.disabled=false;bt.textContent='Herunterladen'});
+$('#dl-x').onclick=()=>ov5.classList.remove('open');
+ov5.addEventListener('click',e=>{if(e.target===ov5)ov5.classList.remove('open')});
+
+let IMP=null,IMPJ=null,IMPN='';const ov4=$('#ov4');
+/* wohin ein Raum der Sicherung gehört: „Mein Bereich“ nur in das eigene Konto, geschlossene Bereiche nur bei Mitgliedschaft */
+const impTarget=r=>{const t=r.art==='shared'?SH():r.art==='me'?(IMP.uid===SES.id?SP.get('me'):null):SP.get('g:'+r.id);return t&&t.data?t:null};
+function showImp(step){$('#imp-pwbox').hidden=step!=='pw';$('#imp-do').hidden=step!=='ok';$('#imp-perr').textContent='';
+  if(step==='pw'){$('#imp-info').textContent=`„${IMPN}“ ist verschlüsselt. Gib das Sicherungs-Passwort ein, das beim Herunterladen vergeben wurde.`;$('#imp-pw').value='';setTimeout(()=>$('#imp-pw').focus(),40);return}
+  const lines=IMP.raeume.map(r=>{let d;try{d=norm(r.daten)}catch(x){return null}const t=impTarget(r),nm=r.art==='shared'?'Gemeinsamer Plan':r.art==='me'?(IMP.uid===SES.id?'Mein Bereich':'Persönlicher Bereich eines anderen Kontos'):`„${r.name}“`;
+    return `${nm}: ${d.aufgaben.length} ${d.aufgaben.length===1?'Aufgabe':'Aufgaben'}${t?'':' (wird nicht übernommen)'}`}).filter(Boolean);
+  const when=IMP.erstellt||(IMP.raeume[0]&&IMP.raeume[0].daten&&IMP.raeume[0].daten.gespeichert)||'';
+  $('#imp-info').innerHTML=`„${esc(IMPN)}“${dn(String(when).slice(0,10))!=null?`, Stand ${fmt(dn(String(when).slice(0,10)),1)}`:''}${IMP.alt?' (ältere, unverschlüsselte Sicherung)':''}:<br>${lines.map(esc).join('<br>')}`;
+  const hasShared=IMP.raeume.some(r=>r.art==='shared');$('#imp-rep').hidden=!isAdmin()||!hasShared;$('#imp-rep').textContent='Gemeinsamen Plan ersetzen'}
+$('#f-imp').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;IMP=IMPJ=null;IMPN=f.name;let j;
+  try{j=JSON.parse(await f.text())}catch(x){return toast('Das ist keine Sicherung des Planers.')}
+  if(j&&j.app==='Schulplaner-Sicherung'&&j.ct){IMPJ=j;showImp('pw')}
+  else{try{IMP={alt:true,raeume:[{art:'shared',id:'shared',name:'Gemeinsam',daten:norm(j)}]}}catch(x){return toast('Das ist keine Sicherung des Planers.')}showImp('ok')}
+  ov4.classList.add('open')};
+$('#imp-pwbox').addEventListener('submit',async e=>{e.preventDefault();const bt=$('#imp-open');bt.disabled=true;
+  try{IMP=await openBackup(IMPJ,$('#imp-pw').value);showImp('ok')}catch(x){$('#imp-perr').textContent='Das Sicherungs-Passwort stimmt nicht.'}bt.disabled=false});
+$('#imp-merge').onclick=()=>{if(!IMP||!canEdit())return;const nb=TK().length;let n=0;
+  for(const r of IMP.raeume){const t=impTarget(r);if(!t)continue;try{t.data=merge(t.data,norm(r.daten));queueSave(t);n++}catch(x){}}
+  render();ov4.classList.remove('open');toast(n?`Zusammengeführt: jetzt ${TK().length} Aufgaben (vorher ${nb}).`:'Aus dieser Sicherung ließ sich nichts übernehmen.')};
+$('#imp-rep').onclick=()=>{if(!IMP||!isAdmin())return;const r=IMP.raeume.find(x=>x.art==='shared');if(!r)return;const b=$('#imp-rep');if(b.textContent!=='Wirklich ersetzen?'){b.textContent='Wirklich ersetzen?';return}
+  const sh=SH(),prev=sh.data;sh.data=authoritative(norm(r.daten),prev);render();queueSave(sh);ov4.classList.remove('open');toast('Gemeinsamer Plan aus der Sicherung übernommen.',()=>{sh.data=authoritative(prev,sh.data);render();queueSave(sh)})};
+ov4.addEventListener('click',e=>{if(e.target.closest('[data-impx]'))ov4.classList.remove('open')});
 
 /* ---------- Bereiche ---------- */
-function renderAreas(){
-  $('#alist').innerHTML=sorted().map(a=>{const n=TK().filter(t=>t.bereich===a.id).length;
-    return `<div class="ar" data-a="${esc(a.id)}"><input class="an" value="${esc(a.name)}" aria-label="Name des Bereichs" maxlength="60"><input class="ag" value="${esc(a.gruppe||'')}" aria-label="Reiter" placeholder="Reiter" maxlength="40"><select class="af" aria-label="Farbe">${Object.entries(COL).map(([k,l])=>`<option value="${k}"${col(a)===k?' selected':''}>${l}</option>`).join('')}</select><button class="btn del" type="button" data-adel${n?` disabled title="${n} Aufgaben, bitte erst verschieben"`:''} aria-label="Bereich löschen">✕</button></div>`}).join('');
+function renderAreas(){index();
+  $('#alist').innerHTML=spaces().map(sp=>{const pv=sp.kind!=='shared';
+    return `<h3 class="ash">${pv?LOCK:''}${esc(spLabel(sp))}</h3>`+sorted().filter(a=>areaSp(a.id)===sp).map(a=>{const n=TK().filter(t=>t.bereich===a.id).length;
+      return `<div class="ar${pv?' pa':''}" data-a="${esc(a.id)}"><input class="an" value="${esc(a.name)}" aria-label="Name des Bereichs" maxlength="60">${pv?'':`<input class="ag" value="${esc(a.gruppe||'')}" aria-label="Reiter" placeholder="Reiter" maxlength="40">`}<select class="af" aria-label="Farbe">${Object.entries(COL).map(([k,l])=>`<option value="${k}"${col(a)===k?' selected':''}>${l}</option>`).join('')}</select><button class="btn del" type="button" data-adel${n?` disabled title="${n} Aufgaben, bitte erst verschieben"`:''} aria-label="Bereich löschen">✕</button></div>`}).join('')
+      +`<div class="acts"><button class="btn sm" type="button" data-aadd="${esc(sp.key)}">+ Bereich</button></div>`}).join('');
 }
 $('#alist').addEventListener('change',e=>{const r=e.target.closest('[data-a]');if(!r)return;const a=area(r.dataset.a);if(!a)return;const f=e.target.classList.contains('an')?'name':e.target.classList.contains('ag')?'gruppe':'farbe',v=e.target.value.trim();if(f==='name'&&!v)return;putItem('bereiche',{...a,[f]:v})});
-$('#alist').addEventListener('click',e=>{const b=e.target.closest('[data-adel]');if(!b||b.disabled)return;delItem('bereiche',b.closest('[data-a]').dataset.a);renderAreas()});
-$('#a-add').onclick=()=>{putItem('bereiche',{id:newId(),name:'Neuer Bereich',gruppe:'Weitere',farbe:'grau',pos:Math.max(0,...A().map(a=>+a.pos||0))+1});renderAreas()};
+$('#alist').addEventListener('click',e=>{const ad=e.target.closest('[data-aadd]');
+  if(ad){const sp=SP.get(ad.dataset.aadd);if(!sp||!sp.data)return;putItem('bereiche',{id:newId(),name:'Neuer Bereich',gruppe:sp.kind==='shared'?'Weitere':'',farbe:'grau',pos:Math.max(0,...sp.data.bereiche.map(a=>+a.pos||0))+1},sp);return renderAreas()}
+  const b=e.target.closest('[data-adel]');if(!b||b.disabled)return;delItem('bereiche',b.closest('[data-a]').dataset.a);renderAreas()});
 $('#b-areas').onclick=()=>{renderAreas();ov2.classList.add('open')};
 $('#b-new').onclick=()=>openTask(null);
 
@@ -825,7 +983,7 @@ board.addEventListener('click',e=>{
   if(id==='c-go'){CODE='';mode='ready';jump=true;return render()}
   if(id==='e-retry')return location.reload();
   if(id==='e-out')return logout();
-  if(e.target.closest('#b-seed')){if(!canEdit())return;data.bereiche=fresh().bereiche;render();return queueSave()}
+  if(e.target.closest('#b-seed')){if(!canEdit())return;SH().data.bereiche=fresh().bereiche;render();return queueSave(SH())}
   const ad=e.target.closest('[data-add]');if(ad)return openTask(null,ad.dataset.add);
   const sb=e.target.closest('[data-sub]');if(sb){const p=TK().find(x=>x.id===sb.dataset.sub);if(p)openTask(null,p.bereich,false,p.id);return}
   const tg=e.target.closest('[data-tog]');if(tg){const id=tg.dataset.tog;S.shut.has(id)?S.shut.delete(id):S.shut.add(id);ls.set('shut',[...S.shut]);return render()}
@@ -856,7 +1014,7 @@ board.addEventListener('submit',async e=>{e.preventDefault();
     catch(x){if(mode==='login'||mode==='recover'){er.textContent=x.message;bt.disabled=false;bt.textContent='Anmelden'}else{mode='error';errMsg=x.message;render()}}}});
 addEventListener('beforeprint',()=>{printing=true;if(mode==='ready')render()});
 addEventListener('afterprint',()=>{printing=false;if(mode==='ready')render()});
-addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue=''}});
+addEventListener('beforeunload',e=>{if(busy()){e.preventDefault();e.returnValue=''}});
 addEventListener('focus',()=>pull());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 setInterval(()=>{if(!document.hidden)pull()},20000);
